@@ -77,14 +77,48 @@ Measured on **AMD Ryzen AI Max+ 395** (16C/32T Zen 5), **Radeon 8060S** (40 RDNA
 
 ---
 
-## Quick Start (Portable)
+## Quick Start Tutorial
 
-1. Download the release ZIP (`vodka-strix-x86_64-v3.zip` or `vodka-strix-znver5.zip`) and extract it to a folder outside your game directory.
-2. Fetch the official runtimes (Direct3D 12 Agility SDK, AMD FidelityFX, SDL3) and compatible replacement shaders using `.\scripts\get-runtimes.ps1`.
-3. Launch with:
+### 1. Choose the Right Release ZIP
+- **`vodka-strix-v1.0.0-x86_64-v3.zip` (Recommended for most PCs)**: Portable AVX2 build. Runs on any modern AMD Ryzen (3000–9000, ROG Ally, Legion Go, Strix Point, Strix Halo) or Intel Core (6th–15th gen) CPU.
+- **`vodka-strix-v1.0.0-znver5.zip` (Zen 5 Native)**: Compiled with `-C target-cpu=znver5` (AVX-512) specifically for **Ryzen AI Max+ 395 (Strix Halo)**, **Ryzen AI 300 (Strix Point)**, and **Ryzen 9000** CPUs. *(Do not use on older Zen 2/3 or non-AVX-512 CPUs.)*
+
+### 2. Extract & Fetch Official Runtimes
+1. Extract the ZIP to its own folder **outside** your game directory.
+2. Open PowerShell in the extracted folder and download the official Direct3D 12 Agility SDK, AMD FidelityFX, SDL3, and compatible replacement shaders (all SHA-256 verified):
    ```powershell
-   .\scripts\play-strix.ps1 -Game 'D:\Games\YourTitleFolder'
+   .\scripts\get-runtimes.ps1 -Components Shaders,D3D12,FSR,SDL3
    ```
+
+### 3. Launch with `play-strix.ps1`
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\play-strix.ps1 -Game 'D:\Games\YourTitleFolder'
+```
+- The first launch uses `LARP_LAZY_PIPELINES=1` + `LARP_PIPELINE_WAIT_MS=4` so you can enter the world quickly without waiting 20+ minutes upfront; shaders cache automatically as you explore.
+- If you prefer pre-compiling the entire shader cache once offline before playing, run:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\play-strix.ps1 -Game 'D:\Games\YourTitleFolder' -PrepareOnly
+  ```
+
+### 4. Recommended In-Game `F10` Settings (1080p)
+- **Upscaler**: `FSR` -> **`Ultra Quality`** (or `Quality` / `Balanced` if you want 75–85+ FG FPS in dense downtown areas)
+- **Upscaler Sharpening**: `0.5` – `1.0` (pairs with `LARP_MIP_BIAS=-0.5` for razor-sharp textures at zero GPU cost)
+- **Frame Generation**: `FSR` -> **`2x`** (with `LARP_FG_PAUSE_SPEED=0` so it never turns off while driving)
+- **Density / Draw Scale**: `crowd_density = 65%`, `traffic_density = 65%`, `draw_scale = 70%`
+- **Safe GPU Savers (`[untested]` in `settings.ini`)**: `vrs_enabled = on`, `rt_dynamic_shadows = off`, `reflection_quality = low`, `volumetrics_quality = low`. *(Leave `rt_directional_shadows`, `rt_local_shadows`, and `global_illumination_quality` at `default` so shadows never flicker or turn black.)*
+
+---
+
+## Engineering Insights (What Actually Moved the Needle)
+
+During live profiling on the ASUS ROG Flow Z13 (Ryzen AI Max+ 395 / Radeon 8060S), several non-obvious bottlenecks stood out:
+
+1. **Wave64 beats Wave32 on RDNA 3.5 here (`LARP_WAVE_LANES=64`)**: Console shaders are natively authored for 64-lane waves. Forcing `LARP_WAVE_LANES=32` splits shaders into two 32-lane waves and injects extra LDS barriers (`split_lds`), costing 3–5 FPS on the Radeon 8060S.
+2. **Driving FPS drops were often FG silently pausing (`LARP_FG_PAUSE_SPEED=0`)**: Upstream defaults to pausing FSR Frame Generation whenever camera speed exceeds `10.0` m/s—which turned FG off up to **90%** of the time while driving. Setting `LARP_FG_PAUSE_SPEED=0` and `LARP_FSR_FG_PROXY=0` keeps 2x FG smoothly active with `0 late and left out` frames.
+3. **Keep `LARP_BVH_FENCES=1` and `LARP_HEAP_FIRST_LANE=1` ON for long sessions**: Disabling them saves <0.3 ms/frame but triggers AMD Windows driver `0x887A0006` (`DXGI_ERROR_DEVICE_REMOVED`) after 15–50 minutes of play.
+4. **Shared-TDP Thermal Throttling on Compact APUs**: On a single-package APU like Strix Halo, aggressive CPU boosting (`5.0+ GHz` across 16 cores) cooks the die to 95.9°C TjMax within 60 seconds and halves GPU clocks—even though CPU frame prep only takes 5–7 ms. Disabling CPU Boost and capping SPL/sPPT to ~65W with an 80°C+ fan curve keeps temps at 90–94°C and holds 30–48 native / 65–83 FG FPS indefinitely.
+
+---
 
 ## Build from Source
 
@@ -92,9 +126,10 @@ Requires Rust (`rust-toolchain.toml`), Visual Studio 2022 Build Tools (C++ x64 w
 
 ```powershell
 # Portable x86-64-v3 build (all AVX2 CPUs)
-cargo build --release -p larp
+cargo build --profile z13 -p larp
 
 # Native Zen 5 (Strix Halo / Strix Point) Fat LTO build
+$env:RUSTFLAGS = "-C target-cpu=znver5 -C llvm-args=-unroll-threshold=300"
 cargo build --profile z13 -p larp
 ```
 
@@ -104,6 +139,7 @@ cargo build --profile z13 -p larp
 
 `vodka-strix` is licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE). Every binary release corresponds to an exact tagged source commit in this repository.
 
+- **Contributors**: [rvsvxx](https://github.com/rvsvxx), **Antigravity** (architecture profiling, RDNA 3.5 / UMA patches, telemetry & release engineering).
 - **[VGLALALA/vodka-rdna](https://github.com/VGLALALA/vodka-rdna)**: Direct upstream AMD Radeon fork and compiler crash fixes.
 - **[skuza-oss/vodka](https://github.com/skuza-oss/vodka)**: Upstream high-performance Windows D3D12 compatibility layer.
 - **[larpcity/larp](https://github.com/larpcity/larp)**, **VIctory**, **Darner**, **GIMZZY**, **OceanDrive**, **VI-Ultrawide**, and all upstream contributors.
