@@ -1,5 +1,15 @@
 /target/
+/target-v3/
+/target-pgo-gen/
+/target-pgo-use/
+/runtime-z13/
 /dist/
+/1_PREPARE_SHADERS.cmd
+/2_PLAY_Z13.cmd
+/3_BENCHMARK_Z13.cmd
+/4_PGO_RECORD.cmd
+/scripts/play-z13.ps1
+/scripts/bench-z13.ps1
 /Run-Bench.ps1
 node_modules/
 /apps/launcher/src-tauri/target/

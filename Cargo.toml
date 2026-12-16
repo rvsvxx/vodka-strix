@@ -74,6 +74,14 @@ debug = "line-tables-only"
 # Whole-program Fat LTO across crates (`larp-hle` <-> `larp-gpu` hot path).
 lto = "fat"
 
+# Custom ROG Flow Z13 (Ryzen AI Max+ 395 Zen 5 / Radeon 8060S) profile:
+# single codegen unit + Fat LTO + abort-on-panic for maximum hot-path inlining.
+[profile.z13]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
 # The development build: release code generation plus the `diagnostics`
 # feature (`cargo build --profile diag -p larp --features diagnostics`),
 # kept in its own folder so it does not evict the plain release build.

@@ -2843,6 +2843,20 @@ pub fn host_is_rdna4() -> bool {
     HOST_RDNA4.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+static HOST_RDNA3_5: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Tells the translator whether the host GPU is an AMD RDNA 3.5 APU
+/// (Strix Halo Radeon 8060S/8050S `0x1586`, Strix Point `0x150E`):
+/// enables fast float math (`FAST_MUL_LEGACY` + `FAST_FP`) by default.
+pub fn set_host_rdna3_5(on: bool) {
+    HOST_RDNA3_5.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether [`set_host_rdna3_5`] said the host GPU is an RDNA 3.5 APU.
+pub fn host_is_rdna3_5() -> bool {
+    HOST_RDNA3_5.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 static HOST_WINE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Tells the translator whether the layer runs under Wine (vkd3d-proton on Mesa's RADV for an

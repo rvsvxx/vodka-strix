@@ -65,18 +65,31 @@ pub(crate) mod seen;
 #[cfg(feature = "diagnostics")]
 pub(crate) mod rings;
 
-/// `LARP_OBJECT_DIRECT=1` (opt-in, default off; LarpCity #5707): an
-/// object's copy in CPU-mapped card memory (`D3D12_HEAP_TYPE_GPU_UPLOAD`),
-/// written in place at a write lock's close where safe
-/// (`crate::shadow::objdirect`). Read once.
+static HOST_IS_UMA: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_host_uma(uma: bool) {
+    HOST_IS_UMA.store(uma, Relaxed);
+}
+
+/// `LARP_OBJECT_DIRECT`: an object's copy in CPU-mapped card memory
+/// (`D3D12_HEAP_TYPE_GPU_UPLOAD`), written in place at a write lock's close
+/// where safe (`crate::shadow::objdirect`). Auto-enabled on UMA hosts (such as
+/// Strix Halo) unless explicitly disabled with `LARP_OBJECT_DIRECT=0`.
 pub(crate) fn direct_wanted() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| {
-        std::env::var("LARP_OBJECT_DIRECT").is_ok_and(|v| {
+    static ASKED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+    let asked = *ASKED.get_or_init(|| {
+        std::env::var("LARP_OBJECT_DIRECT").ok().and_then(|v| {
             let v = v.trim();
-            v == "1" || v.eq_ignore_ascii_case("on") || v.eq_ignore_ascii_case("true")
+            if v == "1" || v.eq_ignore_ascii_case("on") || v.eq_ignore_ascii_case("true") {
+                Some(true)
+            } else if v == "0" || v.eq_ignore_ascii_case("off") || v.eq_ignore_ascii_case("false") {
+                Some(false)
+            } else {
+                None
+            }
         })
-    })
+    });
+    asked.unwrap_or_else(|| HOST_IS_UMA.load(Relaxed))
 }
 
 /// The heap an object of the class lies in.

@@ -1879,6 +1879,27 @@ fn create() -> windows::core::Result<Host> {
                 .and_then(|a| a.GetDesc1().ok())
                 .is_some_and(|d| larp_shader::emit::rdna4_device(d.DeviceId));
         larp_shader::emit::set_host_rdna4(rdna4);
+        // Strix Halo / Strix Point (RDNA 3.5 APU, e.g. Radeon 8060S 0x1586):
+        // fast float math stays on by default and UMA zero-copy object direct is auto-enabled.
+        let rdna3_5 = amd
+            && adapter
+                .as_ref()
+                .and_then(|a| a.GetDesc1().ok())
+                .is_some_and(|d| larp_shader::emit::rdna3_5_device(d.DeviceId));
+        larp_shader::emit::set_host_rdna3_5(rdna3_5);
+        let mut arch1 = D3D12_FEATURE_DATA_ARCHITECTURE1::default();
+        // SAFETY: plain CheckFeatureSupport query into a properly sized struct (inside Host::new unsafe block).
+        let is_uma = device
+            .CheckFeatureSupport(
+                D3D12_FEATURE_ARCHITECTURE1,
+                (&mut arch1 as *mut D3D12_FEATURE_DATA_ARCHITECTURE1).cast(),
+                size_of_val(&arch1) as u32,
+            )
+            .is_ok()
+            && arch1.UMA.as_bool();
+        if is_uma {
+            crate::bufobj::set_host_uma(true);
+        }
         // Under Wine (vkd3d-proton) the programs listed for AMD's Windows driver keep every
         // lane going on past their kills (`LARP_KILLS_GO_ON`).
         let wine = on_wine();
@@ -1889,7 +1910,9 @@ fn create() -> windows::core::Result<Host> {
         if amd {
             tracing::info!(
                 rdna2,
+                rdna3_5,
                 rdna4,
+                is_uma,
                 wine,
                 bvh_fences = larp_shader::emit::bvh_fences_enabled(),
                 heap_first_lane = larp_shader::emit::heap_first_lane_enabled(),

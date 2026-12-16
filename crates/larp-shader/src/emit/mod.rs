@@ -133,7 +133,8 @@ pub use sampler::StaticSampler;
 pub use lower::{host_float_bits, host_max_wave, host_uses_wave32, set_host_max_wave, host_nvidia, set_host_nvidia};
 pub use lower::{bvh_fences_enabled, coherent_views_enabled, heap_first_lane_enabled, host_is_amd, set_host_amd};
 pub use lower::{
-    host_is_rdna2, host_is_rdna4, host_is_wine, set_host_rdna2, set_host_rdna4, set_host_wine,
+    host_is_rdna2, host_is_rdna3_5, host_is_rdna4, host_is_wine, set_host_rdna2, set_host_rdna3_5, set_host_rdna4,
+    set_host_wine,
 };
 pub use rect::rect_list_gs;
 pub use shader::{
@@ -305,7 +306,7 @@ pub fn shader_opt() -> u32 {
 pub fn amd_strict_fp() -> bool {
     static ASKED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
     let asked = *ASKED.get_or_init(|| read_amd_fast_fp(std::env::var("LARP_AMD_FAST_FP").ok().as_deref()));
-    strict_fp_for(lower::host_is_amd(), lower::host_is_rdna4(), asked)
+    strict_fp_for(lower::host_is_amd(), lower::host_is_rdna4() || lower::host_is_rdna3_5(), asked)
 }
 
 /// `LARP_AMD_FAST_FP` as read: `Some(true)` for `1`, `Some(false)` for `0`, `None` unset or
@@ -833,6 +834,12 @@ pub fn rdna2_device(device: u32) -> bool {
 /// 9060: `0x7590`-`0x759F`), as Linux's `amdgpu` lists them.
 pub fn rdna4_device(device: u32) -> bool {
     matches!(device, 0x7550..=0x755F | 0x7590..=0x759F)
+}
+
+/// Whether the PCI device id `device` of an AMD (`0x1002`) adapter is an RDNA 3.5 APU:
+/// Strix Halo (`0x1586`: Radeon 8060S / 8050S) or Strix Point (`0x150E`: Radeon 890M / 880M).
+pub fn rdna3_5_device(device: u32) -> bool {
+    matches!(device, 0x1586 | 0x150E)
 }
 
 /// The entries of `LARP_KILLS_GO_ON` that were not read (no program hash, no word for every
@@ -1969,6 +1976,16 @@ mod kills_go_on_tests {
         // just outside the ranges.
         for other in [0x73BF, 0x73FF, 0x744C, 0x7480, 0x164E, 0x754F, 0x7560, 0x758F, 0x75A0] {
             assert!(!super::rdna4_device(other), "{other:#06x}");
+        }
+    }
+
+    #[test]
+    fn rdna3_5_apu_cards_are_told_by_device_id() {
+        for apu in [0x1586, 0x150E] {
+            assert!(super::rdna3_5_device(apu), "{apu:#06x}");
+        }
+        for other in [0x744C, 0x7550, 0x73BF, 0x164E] {
+            assert!(!super::rdna3_5_device(other), "{other:#06x}");
         }
     }
 
