@@ -15,9 +15,17 @@ $ErrorActionPreference = 'Stop'
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Root = Split-Path -Parent $ScriptDir
-$VodkaExe = Join-Path $Root 'vodka.exe'
+$RuntimeRoot = $Root
+$VodkaExe = Join-Path $RuntimeRoot 'vodka.exe'
 if (-not (Test-Path -LiteralPath $VodkaExe)) {
-    throw "vodka.exe not found beside scripts folder ($VodkaExe)."
+    $AltRoot = Join-Path $Root 'runtime-z13'
+    $AltExe = Join-Path $AltRoot 'vodka.exe'
+    if (Test-Path -LiteralPath $AltExe) {
+        $RuntimeRoot = $AltRoot
+        $VodkaExe = $AltExe
+    } else {
+        throw "vodka.exe not found beside scripts folder ($VodkaExe) or in runtime-z13 ($AltExe)."
+    }
 }
 
 $SavedPathFile = Join-Path $Root 'game-path.txt'
@@ -47,22 +55,23 @@ $GameExe = if (Test-Path -LiteralPath $Game -PathType Leaf) {
     Join-Path $Game $exeName
 }
 
-$DataRoot = Join-Path $env:LOCALAPPDATA 'vodka-strix'
+$SiblingDataRoot = Join-Path (Split-Path -Parent $Root) 'vodka-z13-data'
+$DataRoot = if (Test-Path -LiteralPath $SiblingDataRoot) { $SiblingDataRoot } else { Join-Path $env:LOCALAPPDATA 'vodka-strix' }
 $env:LARP_DATA_DIR = Join-Path $DataRoot 'data'
 $env:LARP_CACHE_DIR = Join-Path $DataRoot 'cache'
 New-Item -ItemType Directory -Force -Path $env:LARP_DATA_DIR, $env:LARP_CACHE_DIR | Out-Null
 
-$env:LARP_FSR_PATH = Join-Path $Root 'fsr'
-$env:LARP_XESS_PATH = Join-Path $Root 'xess'
-$env:LARP_SHADER_REPLACE = Join-Path $Root 'shader-replace'
+$env:LARP_FSR_PATH = Join-Path $RuntimeRoot 'fsr'
+$env:LARP_XESS_PATH = Join-Path $RuntimeRoot 'xess'
+$env:LARP_SHADER_REPLACE = Join-Path $RuntimeRoot 'shader-replace'
 
 # Strix Halo / RDNA 3.5 UMA performance defaults
 $env:LARP_RESOLUTION = $Resolution
 $env:LARP_FRAME_RATE = '60'
 $env:LARP_ASYNC_COMPUTE = '1'
-$env:LARP_SUBRENDER_WORKERS = '5'
+$env:LARP_SUBRENDER_WORKERS = if ($Console -eq 'series-x') { '8' } else { '5' }
 $env:LARP_SEND_AS_PREPARED = '1'
-$env:LARP_SUBMIT_AHEAD = '1'
+$env:LARP_SUBMIT_AHEAD = if ($Console -eq 'series-x') { '0' } else { '1' }
 $env:LARP_HEAP_DIRECT = '1'
 $env:LARP_OBJECT_DIRECT = '1'
 $env:LARP_AMD_FAST_FP = '1'
@@ -87,7 +96,7 @@ $env:LARP_VSYNC = '0'
 $env:LARP_SKIP_INTRO = '1'
 $env:LARP_RT = 'hardware'
 
-Push-Location $Root
+Push-Location $RuntimeRoot
 try {
     if ($PrepareOnly) {
         & $VodkaExe prepare-shaders (Split-Path -Parent $GameExe) --pipelines

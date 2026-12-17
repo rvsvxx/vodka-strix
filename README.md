@@ -43,7 +43,8 @@ Measured on **AMD Ryzen AI Max+ 395** (16C/32T Zen 5), **Radeon 8060S** (40 RDNA
 | :--- | ---: | ---: | :--- |
 | Stock `vodka-rdna` baseline (80W Aggressive CPU Boost) | 16 – 21 fps | 32 – 42 fps (pauses while driving) | Thermal throttled at 95.9°C after 60s; FG paused up to 90% |
 | **`vodka-strix` (FSR Performance + VRS + 65W Boost Off)** | **30 – 48 fps** | **62 – 83 fps** | 0 late/dropped frames, 89–93°C sustained |
-| **`vodka-strix` v1.1.0 (FSR 3.1.6 Ultra Quality + Swapchain Pacing + Tuned GPU Profile)** | **36 – 40 fps** *(26.7 fps 1% low)* | **65 – 74 fps** *(even pacing, 0 dropped)* | Smooth 60+ FG feel, 84–91°C sustained, zero shadow flicker |
+| **`vodka-strix` v1.1.0 Series S (FSR 3.1.6 Ultra Quality + Swapchain Pacing)** | **36 – 40 fps** *(26.7 fps 1% low)* | **65 – 74 fps** *(even pacing, 0 dropped)* | Smooth 60+ FG feel, 84–91°C sustained, zero shadow flicker |
+| **`vodka-strix` v1.1.0 Series X (FSR 3.1.6 Ultra Quality + 8 Workers + Direct Submit)** | **31.3 fps mean** | **60 – 65 fps** *(even pacing)* | Series X visual preset, direct submit avoids 147-call queue stall |
 
 ---
 
@@ -108,7 +109,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\play-strix.ps1 -Game 'D:\Game
   powershell -ExecutionPolicy Bypass -File .\scripts\play-strix.ps1 -Game 'D:\Games\YourTitleFolder' -PrepareOnly
   ```
 
-### 4. Recommended In-Game `F10` Settings (1080p)
+### 4. Updating from an Older Release
+1. Download the new release ZIP (`x86_64-v3` or `znver5`).
+2. Extract it into your existing `vodka-strix` folder and overwrite `vodka.exe`, `README.md`, `PLAY_SERIES_S.cmd`, `PLAY_SERIES_X.cmd`, and the `scripts\` folder.
+3. Keep your existing runtime folders (`d3d12`, `fsr`, `sdl3`, `shader-replace`) and `game-path.txt` (only re-run `scripts\get-runtimes.ps1` if a release notes runtime updates).
+4. Saves, `settings.ini`, and shader cache live in `%LOCALAPPDATA%\vodka-strix` and carry over automatically. If a release changes shader compilation flags, clear `%LOCALAPPDATA%\vodka-strix\cache` once.
+
+### 5. Recommended In-Game `F10` Settings (1080p)
 - **Upscaler**: `FSR` -> **`Ultra Quality`** (or `Quality` / `Balanced` if you want 75–85+ FG FPS in dense downtown areas)
 - **Upscaler Sharpening**: `0.5` – `1.0` (pairs with `LARP_MIP_BIAS=-0.5` for razor-sharp textures at zero GPU cost)
 - **Frame Generation**: `FSR` -> **`2x`** (with `LARP_FG_PAUSE_SPEED=0` so it never turns off while driving)
