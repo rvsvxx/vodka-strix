@@ -92,9 +92,15 @@ Measured on **AMD Ryzen AI Max+ 395** (16C/32T Zen 5), **Radeon 8060S** (40 RDNA
    .\scripts\get-runtimes.ps1 -Components Shaders,D3D12,FSR,SDL3
    ```
 
-### 3. Launch with `play-strix.ps1`
+### 3. Launch (One-Click Series S or Series X)
+Double-click either runner in the extracted folder:
+- **`PLAY_SERIES_S.cmd`** — Xbox Series S profile (higher FPS, recommended for 36–40+ native / 65–74 FG FPS)
+- **`PLAY_SERIES_X.cmd`** — Xbox Series X profile (higher visual preset, ~31+ native / 60+ FG FPS on Strix Halo)
+
+On first launch, it asks for your game folder once and remembers it in `game-path.txt`. Or launch from PowerShell directly:
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\play-strix.ps1 -Game 'D:\Games\YourTitleFolder'
+powershell -ExecutionPolicy Bypass -File .\scripts\play-strix.ps1 -Game 'D:\Games\YourTitleFolder' -Console series-s
+powershell -ExecutionPolicy Bypass -File .\scripts\play-strix.ps1 -Game 'D:\Games\YourTitleFolder' -Console series-x
 ```
 - The first launch uses `LARP_LAZY_PIPELINES=1` + `LARP_PIPELINE_WAIT_MS=4` so you can enter the world quickly without waiting 20+ minutes upfront; shaders cache automatically as you explore.
 - If you prefer pre-compiling the entire shader cache once offline before playing, run:

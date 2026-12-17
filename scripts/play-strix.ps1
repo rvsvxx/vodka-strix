@@ -4,9 +4,9 @@ Portable launcher for vodka-strix (AMD RDNA 3.5 / Strix Halo / Strix Point UMA o
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
     [string]$Game,
     [string]$Resolution = '1920x1080',
+    [ValidateSet('series-s', 'series-x')]
     [string]$Console = 'series-s',
     [switch]$PrepareOnly
 )
@@ -18,6 +18,20 @@ $Root = Split-Path -Parent $ScriptDir
 $VodkaExe = Join-Path $Root 'vodka.exe'
 if (-not (Test-Path -LiteralPath $VodkaExe)) {
     throw "vodka.exe not found beside scripts folder ($VodkaExe)."
+}
+
+$SavedPathFile = Join-Path $Root 'game-path.txt'
+if (-not $Game) {
+    if (Test-Path -LiteralPath $SavedPathFile) {
+        $Game = (Get-Content -LiteralPath $SavedPathFile -Raw).Trim()
+    }
+    if (-not $Game -or -not (Test-Path -LiteralPath $Game)) {
+        $Game = (Read-Host "Enter full path to your game folder (or game executable)").Trim().Trim('"')
+        if (-not $Game -or -not (Test-Path -LiteralPath $Game)) {
+            throw "Game path not found: '$Game'"
+        }
+        $Game | Out-File -FilePath $SavedPathFile -Encoding utf8 -NoNewline
+    }
 }
 
 $GameExe = if (Test-Path -LiteralPath $Game -PathType Leaf) {
