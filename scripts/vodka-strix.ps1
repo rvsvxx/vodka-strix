@@ -134,9 +134,9 @@ function Invoke-UpgradeStrix {
 }
 
 function Invoke-RunConsole([string]$Console, [switch]$Benchmark) {
-    $argsList = @('-Console', $Console)
-    if ($Benchmark) { $argsList += '-Benchmark' }
-    & $PlayScript @argsList
+    $params = @{ Console = $Console }
+    if ($Benchmark) { $params['Benchmark'] = $true }
+    & $PlayScript @params
     if ($Benchmark -and (Test-Path -LiteralPath $BenchScript)) {
         & $BenchScript -Console $Console
     }

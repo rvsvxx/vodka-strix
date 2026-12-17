@@ -146,25 +146,7 @@ cargo build --profile z13 -p larp
 
 ## Changelog
 
-### `v1.2.0-strix`
-- **All-in-One Launcher, Migrator & Auto-Upgrader (`VODKA_STRIX.cmd`, `scripts/vodka-strix.ps1`)**: Unified interactive menu to launch Series S/X, benchmark, pre-compile shaders, download runtimes, migrate saves/runtimes from `vodka-rdna` or `larp`, and upgrade in-place from GitHub Releases with SHA-256 verification.
-- **Unlocked `F10` Upscaler Menu (`crates/larp-gpu/src/fsr.rs`, `scripts/play-strix.ps1`)**: Removed the hardcoded RDNA 3.5 FSR version auto-pin and `LARP_UPSCALER_SCALE` lock so every upscaler and quality mode in `F10` is freely selectable.
-- **FG-Safe DCC/HTILE Preservation (`crates/larp-gpu/src/barriers.rs`, `dlssfg.rs`)**: Added `bracket_in_list_or_srv` so `LARP_KEEP_SRV_LAYOUT=1` preserves hardware DCC/HTILE compression on RDNA 3.5 without breaking FSR Frame Generation input copies.
-- **RDNA 3.5 Sampler & Bandwidth Tuning (`crates/larp-gpu/src/sampler.rs`)**: Stopped forcing 16x anisotropic filtering on RDNA 3.5 UMA, raised `LARP_HEAP_GAP=4096`, enabled `LARP_RT_FAST_TRACE=all`, and set `LARP_EVEN_PACING=0` with `anti_lag=on` for lower input latency.
-- **Bundled Per-Console Presets (`presets/settings-series-s.ini`, `presets/settings-series-x.ini`)**: Seeded tuned Ultra Quality presets on first launch (33.2 mean FPS Series X, 33.1 mean FPS Series S at 1080p Ultra Quality).
-
-### `v1.1.0-strix`
-- **Auto-Pin FSR 3.1.6 on RDNA 3.5 APUs (`crates/larp-gpu/src/fsr.rs`, `host.rs`)**: Automatically selects the analytical FSR 3.1.6 upscaler on Strix Halo (`0x1586`) and Strix Point (`0x150E`) when `LARP_FSR_VERSION` is unset, avoiding FSR 4.1.2's heavy non-FP8 ML fallback (overrideable with `LARP_FSR_VERSION=4` or `default`).
-- **Even FSR Frame Generation Swapchain Pacing (`scripts/play-strix.ps1`)**: Enabled `LARP_FSR_FG_PROXY=1` and `LARP_EVEN_PACING=1` so AMD's FidelityFX swapchain pacer spaces generated and real frames evenly, eliminating 30 fps judder.
-- **One-Click Series S & Series X Runners (`PLAY_SERIES_S.cmd`, `PLAY_SERIES_X.cmd`)**: Added double-click launchers that prompt once for your game folder and save it to `game-path.txt`.
-- **Per-Console Series S / Series X Tuning**: Automatically configures `LARP_SUBRENDER_WORKERS=5` + `LARP_SUBMIT_AHEAD=1` for Series S (36–40 fps native, 65–74 fps 2x FG) and `LARP_SUBRENDER_WORKERS=8` + `LARP_SUBMIT_AHEAD=0` for Series X (31.3 fps mean, avoiding the 147-submission single-thread queue stall).
-- **Repo & Release Layout Compatibility**: `play-strix.ps1` now detects both extracted release ZIP layouts (`vodka.exe` beside `scripts\`) and repo checkouts (`runtime-z13\vodka.exe` + sibling `vodka-z13-data`).
-
-### `v1.0.0-strix`
-- Initial RDNA 3.5 (`0x1586` / `0x150E`) native fast-FP shader path (`strict_fp = false`, `FAST_MUL_LEGACY`, `shader_opt = 16383`).
-- First-hit opaque-triangle ray query optimization (`RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH`) for boolean occlusion queries.
-- Automatic D3D12 UMA zero-copy buffer object placement (`LARP_OBJECT_DIRECT=1` on UMA hosts).
-- Zen 5 (`znver5`) and portable `x86-64-v3` Fat LTO release builds (`[profile.z13]`) with `play-strix.ps1`.
+See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/rvsvxx/vodka-strix/releases) for full release notes and version history.
 
 ---
 
