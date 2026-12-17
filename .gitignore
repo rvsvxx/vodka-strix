@@ -10,7 +10,10 @@
 /4_PGO_RECORD.cmd
 /scripts/play-z13.ps1
 /scripts/bench-z13.ps1
-/Run-Bench.ps1
+/BENCHMARK_SERIES_*.cmd
+/PROFILE_GPU_SERIES_*.cmd
+/tools/
+/game-path.txt
 node_modules/
 /apps/launcher/src-tauri/target/
 /apps/launcher/dist/

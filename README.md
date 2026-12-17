@@ -43,8 +43,8 @@ Measured on **AMD Ryzen AI Max+ 395** (16C/32T Zen 5), **Radeon 8060S** (40 RDNA
 | :--- | ---: | ---: | :--- |
 | Stock `vodka-rdna` baseline (80W Aggressive CPU Boost) | 16 – 21 fps | 32 – 42 fps (pauses while driving) | Thermal throttled at 95.9°C after 60s; FG paused up to 90% |
 | **`vodka-strix` (FSR Performance + VRS + 65W Boost Off)** | **30 – 48 fps** | **62 – 83 fps** | 0 late/dropped frames, 89–93°C sustained |
-| **`vodka-strix` v1.1.0 Series S (FSR 3.1.6 Ultra Quality + Swapchain Pacing)** | **36 – 40 fps** *(26.7 fps 1% low)* | **65 – 74 fps** *(even pacing, 0 dropped)* | Smooth 60+ FG feel, 84–91°C sustained, zero shadow flicker |
-| **`vodka-strix` v1.1.0 Series X (FSR 3.1.6 Ultra Quality + 8 Workers + Direct Submit)** | **31.3 fps mean** | **60 – 65 fps** *(even pacing)* | Series X visual preset, direct submit avoids 147-call queue stall |
+| **`vodka-strix` v1.2.0 Series S (FSR 3.1.6 Ultra Quality, FG-Safe DCC/HTILE)** | **33.1 fps mean / 31.4 med** *(23.9 fps 1% low)* | **52 – 58 fps** *(Anti-Lag 2 ON)* | Unlocked F10 upscaler menu, 50% draw_scale / 0.5 lod_scale |
+| **`vodka-strix` v1.2.0 Series X (FSR 3.1.6 Ultra Quality, FG-Safe DCC/HTILE)** | **33.2 fps mean / 29.5 med** *(21.7 fps 1% low)* | **55 – 65 fps** *(Anti-Lag 2 ON)* | Unlocked F10 upscaler menu, direct submit, 74,713-frame verified |
 
 ---
 
@@ -83,20 +83,16 @@ Measured on **AMD Ryzen AI Max+ 395** (16C/32T Zen 5), **Radeon 8060S** (40 RDNA
 ## Quick Start Tutorial
 
 ### 1. Choose the Right Release ZIP
-- **`vodka-strix-v1.1.0-x86_64-v3.zip` (Recommended for most PCs)**: Portable AVX2 build. Runs on any modern AMD Ryzen (3000–9000, ROG Ally, Legion Go, Strix Point, Strix Halo) or Intel Core (6th–15th gen) CPU.
-- **`vodka-strix-v1.1.0-znver5.zip` (Zen 5 Native)**: Compiled with `-C target-cpu=znver5` (AVX-512) specifically for **Ryzen AI Max+ 395 (Strix Halo)**, **Ryzen AI 300 (Strix Point)**, and **Ryzen 9000** CPUs. *(Do not use on older Zen 2/3 or non-AVX-512 CPUs.)*
+- **`vodka-strix-v1.2.0-x86_64-v3.zip` (Recommended for most PCs)**: Portable AVX2 build. Runs on any modern AMD Ryzen (3000–9000, ROG Ally, Legion Go, Strix Point, Strix Halo) or Intel Core (6th–15th gen) CPU.
+- **`vodka-strix-v1.2.0-znver5.zip` (Zen 5 Native)**: Compiled with `-C target-cpu=znver5` (AVX-512) specifically for **Ryzen AI Max+ 395 (Strix Halo)**, **Ryzen AI 300 (Strix Point)**, and **Ryzen 9000** CPUs. *(Do not use on older Zen 2/3 or non-AVX-512 CPUs.)*
 
-### 2. Extract & Fetch Official Runtimes
+### 2. Extract & Run `VODKA_STRIX.cmd`
 1. Extract the ZIP to its own folder **outside** your game directory.
-2. Open PowerShell in the extracted folder and download the official Direct3D 12 Agility SDK, AMD FidelityFX, SDL3, and compatible replacement shaders (all SHA-256 verified):
-   ```powershell
-   .\scripts\get-runtimes.ps1 -Components Shaders,D3D12,FSR,SDL3
-   ```
-
-### 3. Launch (One-Click Series S or Series X)
-Double-click either runner in the extracted folder:
-- **`PLAY_SERIES_S.cmd`** — Xbox Series S profile (higher FPS, recommended for 36–40+ native / 65–74 FG FPS)
-- **`PLAY_SERIES_X.cmd`** — Xbox Series X profile (higher visual preset, ~31+ native / 60+ FG FPS on Strix Halo)
+2. Double-click **`VODKA_STRIX.cmd`** for the all-in-one menu:
+   - **Option 6** downloads and SHA-256 verifies D3D12 Agility SDK, AMD FidelityFX, SDL3, and compatible replacement shaders (`scripts\get-runtimes.ps1`).
+   - **Option 7** migrates `game-path.txt`, runtimes, saves, and settings from another runner folder (`vodka-rdna`, `larp`, or `%LOCALAPPDATA%\larp`).
+   - **Option 8** upgrades `vodka-strix` in-place from the latest GitHub release (SHA-256 verified) while preserving your `game-path.txt`, runtimes, saves, and settings.
+   - Or double-click **`PLAY_SERIES_S.cmd`** / **`PLAY_SERIES_X.cmd`** directly for one-click launch with pre-tuned `presets\` profiles.
 
 On first launch, it asks for your game folder once and remembers it in `game-path.txt`. Or launch from PowerShell directly:
 ```powershell
@@ -104,16 +100,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\play-strix.ps1 -Game 'D:\Game
 powershell -ExecutionPolicy Bypass -File .\scripts\play-strix.ps1 -Game 'D:\Games\YourTitleFolder' -Console series-x
 ```
 - The first launch uses `LARP_LAZY_PIPELINES=1` + `LARP_PIPELINE_WAIT_MS=4` so you can enter the world quickly without waiting 20+ minutes upfront; shaders cache automatically as you explore.
-- If you prefer pre-compiling the entire shader cache once offline before playing, run:
+- If you prefer pre-compiling the entire shader cache once offline before playing, use **Option 5** in `VODKA_STRIX.cmd` or run:
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\scripts\play-strix.ps1 -Game 'D:\Games\YourTitleFolder' -PrepareOnly
   ```
 
-### 4. Updating from an Older Release
-1. Download the new release ZIP (`x86_64-v3` or `znver5`).
-2. Extract it into your existing `vodka-strix` folder and overwrite `vodka.exe`, `README.md`, `PLAY_SERIES_S.cmd`, `PLAY_SERIES_X.cmd`, and the `scripts\` folder.
-3. Keep your existing runtime folders (`d3d12`, `fsr`, `sdl3`, `shader-replace`) and `game-path.txt` (only re-run `scripts\get-runtimes.ps1` if a release notes runtime updates).
-4. Saves, `settings.ini`, and shader cache live in `%LOCALAPPDATA%\vodka-strix` and carry over automatically. If a release changes shader compilation flags, clear `%LOCALAPPDATA%\vodka-strix\cache` once.
+### 4. Updating or Switching from Another Runner
+- **Built-in Upgrader**: Run `VODKA_STRIX.cmd` -> **Option 8** (`Upgrade vodka-strix to Latest GitHub Release`). It fetches the latest `x86_64-v3` or `znver5` ZIP from GitHub, verifies `SHA256SUMS.txt`, and updates `vodka.exe`, `.cmd` launchers, `scripts\`, and `presets\` without touching your `game-path.txt`, runtimes, saves, or existing `settings-*.ini` profiles.
+- **Migrating from `vodka-rdna` / `larp`**: Run `VODKA_STRIX.cmd` -> **Option 7** to copy over your `game-path.txt`, saves, and runtime folders.
 
 ### 5. Recommended In-Game `F10` Settings (1080p)
 - **Upscaler**: `FSR` -> **`Ultra Quality`** (or `Quality` / `Balanced` if you want 75–85+ FG FPS in dense downtown areas)
@@ -151,6 +145,13 @@ cargo build --profile z13 -p larp
 ---
 
 ## Changelog
+
+### `v1.2.0-strix`
+- **All-in-One Launcher, Migrator & Auto-Upgrader (`VODKA_STRIX.cmd`, `scripts/vodka-strix.ps1`)**: Unified interactive menu to launch Series S/X, benchmark, pre-compile shaders, download runtimes, migrate saves/runtimes from `vodka-rdna` or `larp`, and upgrade in-place from GitHub Releases with SHA-256 verification.
+- **Unlocked `F10` Upscaler Menu (`crates/larp-gpu/src/fsr.rs`, `scripts/play-strix.ps1`)**: Removed the hardcoded RDNA 3.5 FSR version auto-pin and `LARP_UPSCALER_SCALE` lock so every upscaler and quality mode in `F10` is freely selectable.
+- **FG-Safe DCC/HTILE Preservation (`crates/larp-gpu/src/barriers.rs`, `dlssfg.rs`)**: Added `bracket_in_list_or_srv` so `LARP_KEEP_SRV_LAYOUT=1` preserves hardware DCC/HTILE compression on RDNA 3.5 without breaking FSR Frame Generation input copies.
+- **RDNA 3.5 Sampler & Bandwidth Tuning (`crates/larp-gpu/src/sampler.rs`)**: Stopped forcing 16x anisotropic filtering on RDNA 3.5 UMA, raised `LARP_HEAP_GAP=4096`, enabled `LARP_RT_FAST_TRACE=all`, and set `LARP_EVEN_PACING=0` with `anti_lag=on` for lower input latency.
+- **Bundled Per-Console Presets (`presets/settings-series-s.ini`, `presets/settings-series-x.ini`)**: Seeded tuned Ultra Quality presets on first launch (33.2 mean FPS Series X, 33.1 mean FPS Series S at 1080p Ultra Quality).
 
 ### `v1.1.0-strix`
 - **Auto-Pin FSR 3.1.6 on RDNA 3.5 APUs (`crates/larp-gpu/src/fsr.rs`, `host.rs`)**: Automatically selects the analytical FSR 3.1.6 upscaler on Strix Halo (`0x1586`) and Strix Point (`0x150E`) when `LARP_FSR_VERSION` is unset, avoiding FSR 4.1.2's heavy non-FP8 ML fallback (overrideable with `LARP_FSR_VERSION=4` or `default`).

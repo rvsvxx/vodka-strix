@@ -263,7 +263,7 @@ pub(crate) fn anisotropy_floor() -> Option<u32> {
     *FLOOR.get_or_init(|| {
         let text = std::env::var("LARP_ANISOTROPY").ok();
         let floor = match text.as_deref() {
-            None => larp_shader::emit::host_is_amd().then_some(16),
+            None => (larp_shader::emit::host_is_amd() && !larp_shader::emit::host_is_rdna3_5()).then_some(16),
             text => parse_floor(text),
         };
         if let Some(n) = floor {

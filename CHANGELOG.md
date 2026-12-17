@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0-strix
+
+### Added
+- Unified `VODKA_STRIX.cmd` launcher (`scripts/vodka-strix.ps1`) with interactive menu for launching Series S/X, benchmarking, shader pre-compilation, runtime setup, migrating saves/runtimes from other runner builds, and SHA-256-verified in-place GitHub Release upgrades.
+- Bundled per-console `presets/settings-series-s.ini` and `presets/settings-series-x.ini` profiles seeded on first launch without overwriting existing user configs.
+- `bracket_in_list_or_srv` in `crates/larp-gpu/src/barriers.rs` + `dlssfg.rs` so `LARP_KEEP_SRV_LAYOUT=1` preserves RDNA 3.5 DCC/HTILE compression while keeping FSR Frame Generation working.
+
+### Changed
+- Removed the hardcoded RDNA 3.5 FSR version pin in `crates/larp-gpu/src/fsr.rs` and cleared `LARP_UPSCALER` / `LARP_UPSCALER_SCALE` locks in `scripts/play-strix.ps1` so the `F10` upscaler menu is fully unlocked.
+- Stopped forcing 16x anisotropic filtering on RDNA 3.5 UMA in `crates/larp-gpu/src/sampler.rs`.
+- Tuned `scripts/play-strix.ps1`: `LARP_KEEP_SRV_LAYOUT=1`, `LARP_HEAP_GAP=4096`, `LARP_RT_FAST_TRACE=all`, `LARP_SEND_AS_PREPARED_MIN_WEIGHT=160`, `LARP_SEND_AS_PREPARED_PARTS=2`, `LARP_EVEN_PACING=0` with `anti_lag=on` for low input latency, and `LARP_SUBMIT_AHEAD=1` (Series S) / `0` (Series X).
+
 ## 1.4.1-pre.4 — Weapon-draw stutter fix in gunfights and an indirect mesh guard
 
 - **No more stutter when drawing a weapon in gunfights**: a burst of buffer views written at once (drawing a weapon, the start of a firefight) used to be remade one at a time under the heap pass's lock, stalling the frame. When a pass has 64 or more views to remake, helper threads (half the CPU cores, 2–6) now remake them alongside the pass's own thread. `LARP_HEAP_PASS_HELPERS=0` turns this off; a number sets the thread count. Striped view locks are now on by default (`LARP_VIEW_STRIPES=0` restores the single lock), and the change log between passes holds 32,768 entries, so a large burst no longer falls back to scanning every slot.
