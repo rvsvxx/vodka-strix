@@ -211,18 +211,34 @@ fn title_version(desc: *const u8) -> Option<u32> {
     None
 }
 
+static HOST_RDNA3_5: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_host_rdna3_5(v: bool) {
+    HOST_RDNA3_5.store(v, Relaxed);
+}
+
 /// Optional provider override (`LARP_FSR_VERSION`, e.g. `3.1` or `4.0`).
+/// On RDNA 3.5 APUs (Strix Halo / Strix Point, which lack RDNA 4 FP8 WMMA),
+/// auto-pins `3.1` when `LARP_FSR_VERSION` is unset so FSR 4's heavy ML
+/// fallback does not bottleneck Ultra Quality (1472x832 -> 1080p) frame times.
 fn pinned_version() -> Option<(u64, String)> {
     static PINNED: OnceLock<Option<(u64, String)>> = OnceLock::new();
     PINNED
         .get_or_init(|| {
-            let asked = std::env::var("LARP_FSR_VERSION").ok().map(|v| v.trim().to_owned()).unwrap_or_default();
-            if asked.is_empty() || asked.eq_ignore_ascii_case("default") {
-                return None;
-            }
+            let env_val = std::env::var("LARP_FSR_VERSION").ok().map(|v| v.trim().to_owned());
+            let (asked, auto_rdna3_5) = match env_val {
+                Some(v) if v.eq_ignore_ascii_case("default") => return None,
+                Some(v) if !v.is_empty() => (v, false),
+                _ if HOST_RDNA3_5.load(Relaxed) => ("3.1".to_owned(), true),
+                _ => return None,
+            };
             let offered = ffx::versions(ffx::CREATE_UPSCALE);
             let found = offered.iter().find(|(_, name)| name.contains(asked.as_str())).cloned();
             match &found {
+                Some((_, name)) if auto_rdna3_5 => tracing::info!(
+                    version = %name,
+                    "FSR: RDNA 3.5 host lacks FP8 WMMA; auto-pinned FSR 3.1 analytical upscaler (override with LARP_FSR_VERSION=4 or default)"
+                ),
                 Some((_, name)) => tracing::info!(asked, version = %name, "FSR: version pinned by LARP_FSR_VERSION"),
                 None => tracing::warn!(
                     asked,

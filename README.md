@@ -22,7 +22,8 @@ Out of the box, existing AMD compatibility builds treat Strix Halo (`0x1586`) an
 ### 1. RDNA 3.5 (`0x1586` / `0x150E`) Native Shader Path (`crates/larp-shader`)
 - Added `rdna3_5_device(device: u32)` matching **Strix Halo (`0x1586`)** and **Strix Point (`0x150E`)**.
 - Enabled full fast floating-point math (`strict_fp = false`, `FAST_MUL_LEGACY` + `FAST_FP`, `shader_opt = 16383`) by default on RDNA 3.5 alongside RDNA 4, verified clean with zero `amdxc64.dll` compiler crashes and zero black-patch artifacts.
-- Added `RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH` (`0x04`) alongside `RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES` (`0x200`) in `Lower::ray_query` for opaque-triangle inline queries that only test boolean occlusion (`!site.needs_t()`), preserving bit-exact shadow/AO results while cutting BVH traversal work.
+- **Automatic FSR 3.1 Analytical Upscaler on RDNA 3.5 (`crates/larp-gpu/src/fsr.rs`, `host.rs`)**: RDNA 3.5 APUs lack RDNA 4 FP8 WMMA hardware, so FSR 4.1.2's ML fallback bottlenecks Ultra Quality (`1472x832 -> 1080p`). `vodka-strix` now auto-pins FSR 3.1.6 on RDNA 3.5 when `LARP_FSR_VERSION` is unset (overrideable via `LARP_FSR_VERSION=4` or `default`).
+- **Even FSR Frame Generation Pacing (`scripts/play-strix.ps1`)**: Enables `LARP_FSR_FG_PROXY=1` and `LARP_EVEN_PACING=1` alongside `LARP_SUBRENDER_WORKERS=5` so AMD's FidelityFX swapchain pacer eliminates 30 fps judder while keeping the Async Compute queue active.
 
 ### 2. Automatic D3D12 UMA Zero-Copy Buffer Objects (`crates/larp-gpu`)
 - Queries `D3D12_FEATURE_ARCHITECTURE1::UMA` at device creation in `crates/larp-gpu/src/host.rs` and logs `rdna3_5` + `is_uma` status.
@@ -42,7 +43,7 @@ Measured on **AMD Ryzen AI Max+ 395** (16C/32T Zen 5), **Radeon 8060S** (40 RDNA
 | :--- | ---: | ---: | :--- |
 | Stock `vodka-rdna` baseline (80W Aggressive CPU Boost) | 16 – 21 fps | 32 – 42 fps (pauses while driving) | Thermal throttled at 95.9°C after 60s; FG paused up to 90% |
 | **`vodka-strix` (FSR Performance + VRS + 65W Boost Off)** | **30 – 48 fps** | **62 – 83 fps** | 0 late/dropped frames, 89–93°C sustained |
-| **`vodka-strix` (FSR Ultra Quality + Sharpness 1.0 + Mip Bias -0.5)** | **31 – 36 fps** *(28 fps @ 9.2k draws)* | **65 – 71 fps** *(55 fps @ 9.2k draws)* | 0 late/dropped frames, razor-sharp 1080p, zero shadow flicker |
+| **`vodka-strix` v1.1.0 (FSR 3.1.6 Ultra Quality + Swapchain Pacing + Tuned GPU Profile)** | **36 – 40 fps** *(26.7 fps 1% low)* | **65 – 74 fps** *(even pacing, 0 dropped)* | Smooth 60+ FG feel, 84–91°C sustained, zero shadow flicker |
 
 ---
 
@@ -52,7 +53,8 @@ Measured on **AMD Ryzen AI Max+ 395** (16C/32T Zen 5), **Radeon 8060S** (40 RDNA
    ```powershell
    $env:LARP_RESOLUTION = '1920x1080'   # or 1920x1200 for native 16:10 panels
    $env:LARP_FRAME_RATE = '60'
-   $env:LARP_SUBRENDER_WORKERS = '8'
+   $env:LARP_SUBRENDER_WORKERS = '5'
+   $env:LARP_FSR_VERSION = '3.1'
    $env:LARP_HEAP_DIRECT = '1'
    $env:LARP_OBJECT_DIRECT = '1'
    $env:LARP_AMD_FAST_FP = '1'
@@ -68,8 +70,8 @@ Measured on **AMD Ryzen AI Max+ 395** (16C/32T Zen 5), **Radeon 8060S** (40 RDNA
    $env:LARP_THIN_PRIORITY = 'above'
    $env:LARP_THIN_BOOST = 'highest'
    $env:LARP_FG_PAUSE_SPEED = '0'       # Prevents FG from disabling while driving
-   $env:LARP_FSR_FG_PROXY = '0'
-   $env:LARP_EVEN_PACING = '0'
+   $env:LARP_FSR_FG_PROXY = '1'
+   $env:LARP_EVEN_PACING = '1'
    ```
 2. **Preventing Shared-TDP Thermal Throttling on Compact APUs (ROG Flow Z13, handhelds)**:
    Because CPU frame prep only takes 5–7 ms on Zen 5, leaving **CPU Boost on Aggressive** wastes power and heat-soaks the shared vapor chamber to TjMax (95°C+), cutting Radeon 8060S clocks in half after 60 seconds.
@@ -80,8 +82,8 @@ Measured on **AMD Ryzen AI Max+ 395** (16C/32T Zen 5), **Radeon 8060S** (40 RDNA
 ## Quick Start Tutorial
 
 ### 1. Choose the Right Release ZIP
-- **`vodka-strix-v1.0.0-x86_64-v3.zip` (Recommended for most PCs)**: Portable AVX2 build. Runs on any modern AMD Ryzen (3000–9000, ROG Ally, Legion Go, Strix Point, Strix Halo) or Intel Core (6th–15th gen) CPU.
-- **`vodka-strix-v1.0.0-znver5.zip` (Zen 5 Native)**: Compiled with `-C target-cpu=znver5` (AVX-512) specifically for **Ryzen AI Max+ 395 (Strix Halo)**, **Ryzen AI 300 (Strix Point)**, and **Ryzen 9000** CPUs. *(Do not use on older Zen 2/3 or non-AVX-512 CPUs.)*
+- **`vodka-strix-v1.1.0-x86_64-v3.zip` (Recommended for most PCs)**: Portable AVX2 build. Runs on any modern AMD Ryzen (3000–9000, ROG Ally, Legion Go, Strix Point, Strix Halo) or Intel Core (6th–15th gen) CPU.
+- **`vodka-strix-v1.1.0-znver5.zip` (Zen 5 Native)**: Compiled with `-C target-cpu=znver5` (AVX-512) specifically for **Ryzen AI Max+ 395 (Strix Halo)**, **Ryzen AI 300 (Strix Point)**, and **Ryzen 9000** CPUs. *(Do not use on older Zen 2/3 or non-AVX-512 CPUs.)*
 
 ### 2. Extract & Fetch Official Runtimes
 1. Extract the ZIP to its own folder **outside** your game directory.

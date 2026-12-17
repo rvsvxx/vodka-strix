@@ -1887,6 +1887,7 @@ fn create() -> windows::core::Result<Host> {
                 .and_then(|a| a.GetDesc1().ok())
                 .is_some_and(|d| larp_shader::emit::rdna3_5_device(d.DeviceId));
         larp_shader::emit::set_host_rdna3_5(rdna3_5);
+        crate::fsr::set_host_rdna3_5(rdna3_5);
         let mut arch1 = D3D12_FEATURE_DATA_ARCHITECTURE1::default();
         // SAFETY: plain CheckFeatureSupport query into a properly sized struct (inside Host::new unsafe block).
         let is_uma = device
