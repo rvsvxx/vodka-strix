@@ -43,8 +43,10 @@ Measured on **AMD Ryzen AI Max+ 395** (16C/32T Zen 5), **Radeon 8060S** (40 RDNA
 | :--- | ---: | ---: | :--- |
 | Stock `vodka-rdna` baseline (80W Aggressive CPU Boost) | 16 – 21 fps | 32 – 42 fps (pauses while driving) | Thermal throttled at 95.9°C after 60s; FG paused up to 90% |
 | **`vodka-strix` (FSR Performance + VRS + 65W Boost Off)** | **30 – 48 fps** | **62 – 83 fps** | 0 late/dropped frames, 89–93°C sustained |
-| **`vodka-strix` v1.2.0 Series S (FSR 3.1.6 Ultra Quality, FG-Safe DCC/HTILE)** | **33.1 fps mean / 31.4 med** *(23.9 fps 1% low)* | **52 – 58 fps** *(Anti-Lag 2 ON)* | Unlocked F10 upscaler menu, 50% draw_scale / 0.5 lod_scale |
-| **`vodka-strix` v1.2.0 Series X (FSR 3.1.6 Ultra Quality, FG-Safe DCC/HTILE)** | **33.2 fps mean / 29.5 med** *(21.7 fps 1% low)* | **55 – 65 fps** *(Anti-Lag 2 ON)* | Unlocked F10 upscaler menu, direct submit, 74,713-frame verified |
+| **`vodka-strix` v1.2.0 Series S (FSR 3.1.6 Ultra Quality, FG-Safe DCC/HTILE)** | **33.1 fps mean / 31.4 med** *(23.9 fps 1% low)* | **52 - 58 fps** *(Anti-Lag 2 ON)* | Unlocked F10 upscaler menu, 50% draw_scale / 0.5 lod_scale |
+| **`vodka-strix` v1.2.0 Series X (FSR 3.1.6 Ultra Quality, FG-Safe DCC/HTILE)** | **33.2 fps mean / 29.5 med** *(21.7 fps 1% low)* | **55 - 65 fps** *(Anti-Lag 2 ON)* | Unlocked F10 upscaler menu, direct submit, 74,713-frame verified |
+| **`vodka-strix` v1.2.0 Series S & Series X (FSR Performance)** | **30+ fps sustained** | **60+ fps** *(2x FSR FG)* | Consistent 30+ base FPS across dense areas on both profiles |
+| **`vodka-strix` v1.2.0 Series S & Series X (FSR Performance)** | **30+ fps sustained** | **60+ fps** *(2x FSR FG)* | Consistent 30+ base FPS across dense areas on both profiles |
 
 ---
 
