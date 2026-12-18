@@ -215,22 +215,31 @@ function Get-LatestOgVodkaRelease {
 function Sync-LatestOgVodkaShaders {
     param([string]$DestRoot, [string]$Folder, [array]$FallbackFiles)
 
-    $rel = Get-LatestOgVodkaRelease
-    $tag = "$($rel.tag_name)".Trim()
-    $zipAsset = $rel.assets | Where-Object { $_.name -ieq 'vodka-win64.zip' } | Select-Object -First 1
-    $sumAsset = $rel.assets | Where-Object { $_.name -ieq 'SHA256SUMS.txt' } | Select-Object -First 1
-    if (-not $zipAsset -or -not $sumAsset) {
-        throw "OG VODKA $tag release is missing vodka-win64.zip or SHA256SUMS.txt."
+    $tag = 'latest'
+    $zipUrl = 'https://github.com/skuza-oss/vodka/releases/latest/download/vodka-win64.zip'
+    $sumUrl = 'https://github.com/skuza-oss/vodka/releases/latest/download/SHA256SUMS.txt'
+    try {
+        $rel = Get-LatestOgVodkaRelease
+        $tag = "$($rel.tag_name)".Trim()
+        $zipAsset = $rel.assets | Where-Object { $_.name -ieq 'vodka-win64.zip' } | Select-Object -First 1
+        $sumAsset = $rel.assets | Where-Object { $_.name -ieq 'SHA256SUMS.txt' } | Select-Object -First 1
+        if ($zipAsset -and $sumAsset) {
+            $zipUrl = $zipAsset.browser_download_url
+            $sumUrl = $sumAsset.browser_download_url
+        }
+    } catch {
+        Write-Warning "GitHub API unavailable ($($_.Exception.Message)); falling back to direct release URL."
     }
+
     $trustedHosts = @('github.com', 'api.github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'codeload.github.com')
-    foreach ($u in @($zipAsset.browser_download_url, $sumAsset.browser_download_url)) {
+    foreach ($u in @($zipUrl, $sumUrl)) {
         $parsed = [Uri]$u
         if ($parsed.Scheme -ne 'https' -or $trustedHosts -notcontains $parsed.Host.ToLowerInvariant()) {
             throw "Refusing untrusted OG VODKA download URL: $u"
         }
     }
 
-    $sumsText = Invoke-RestMethod -Uri $sumAsset.browser_download_url -Headers @{ 'User-Agent' = 'VODKA-Launcher/latest' } -TimeoutSec 15
+    $sumsText = Invoke-RestMethod -Uri $sumUrl -Headers @{ 'User-Agent' = 'VODKA-Launcher/latest' } -TimeoutSec 20
     $expectedZipSha = $null
     foreach ($line in ("$sumsText" -split "`r?`n")) {
         $trimmed = $line.Trim()
@@ -271,7 +280,7 @@ function Sync-LatestOgVodkaShaders {
         New-Item -ItemType Directory -Path $stage | Out-Null
         Write-Host "Downloading OG VODKA $tag replacement shaders..."
         $archive = Join-Path $stage 'archive.part'
-        Save-UpstreamFile $zipAsset.browser_download_url $archive
+        Save-UpstreamFile $zipUrl $archive
         $problem = Get-VerificationError $archive $expectedZipSha $null
         if ($problem) { throw "OG VODKA $tag archive failed verification: $problem." }
 
