@@ -509,25 +509,6 @@ pub(crate) fn bracket_in_list(
     Some((there, back, depth_read))
 }
 
-/// Like [`bracket_in_list`], but when `LARP_KEEP_SRV_LAYOUT=1` is active and
-/// this command list did not itself transition `texture` (for example, frame
-/// generation copying depth and motion vectors right after an upscaler compute
-/// dispatch that sampled them as SRVs), brackets all subresources from
-/// `LAYOUT_SHADER_RESOURCE` into `access` and back.
-pub(crate) fn bracket_in_list_or_srv(
-    list: &HostList,
-    texture: &crate::resource::HostTexture,
-    access: u32,
-) -> (Vec<Texture>, Vec<Texture>, bool) {
-    if let Some(res) = bracket_in_list(list, texture, access) {
-        return res;
-    }
-    let [to, from] = around(&texture.texture, [u32::MAX, 0, 0, 0, 0, 0], LAYOUT_SHADER_RESOURCE, access);
-    #[cfg(feature = "diagnostics")]
-    stats::add(stats::BRACKETS, 1);
-    (vec![to], vec![from], false)
-}
-
 /// Diagnostics (pass recorder, which records its copies directly into the
 /// title list): the two barriers around a copy out of the first
 /// subresource of title texture `texture` where a command of the title's

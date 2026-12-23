@@ -5,7 +5,7 @@ Portable launcher for vodka-strix (AMD RDNA 3.5 / Strix Halo / Strix Point UMA o
 [CmdletBinding()]
 param(
     [string]$Game,
-    [string]$Resolution = '1920x1080',
+    [string]$Resolution = '',
     [ValidateSet('series-s', 'series-x')]
     [string]$Console = 'series-s',
     [switch]$PrepareOnly,
@@ -16,6 +16,15 @@ $ErrorActionPreference = 'Stop'
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Root = Split-Path -Parent $ScriptDir
+if (-not $Resolution) {
+    $ResFile = Join-Path $Root 'resolution.txt'
+    if (Test-Path -LiteralPath $ResFile) {
+        $Resolution = (Get-Content -LiteralPath $ResFile -Raw).Trim()
+    }
+    if (-not $Resolution) {
+        $Resolution = '1920x1080'
+    }
+}
 $RuntimeRoot = $Root
 $VodkaExe = Join-Path $RuntimeRoot 'vodka.exe'
 if (-not (Test-Path -LiteralPath $VodkaExe)) {
@@ -107,8 +116,8 @@ $env:LARP_SUBMIT_AHEAD = if ($Console -eq 'series-x') { '0' } else { '1' }
 $env:LARP_HEAP_DIRECT = '1'
 $env:LARP_HEAP_GAP = '4096'
 $env:LARP_OBJECT_DIRECT = '1'
-$env:LARP_KEEP_SRV_LAYOUT = '1'
-$env:LARP_RT_FAST_TRACE = 'all'
+Remove-Item Env:LARP_KEEP_SRV_LAYOUT -ErrorAction SilentlyContinue
+$env:LARP_RT_FAST_TRACE = '1'
 $env:LARP_ANISOTROPY = '0'
 $env:LARP_MIP_BIAS = '0'
 $env:LARP_SPARSE_CHECK = '0'
@@ -124,6 +133,7 @@ $env:LARP_IN_WORLD_PIPELINE_WORKERS = '1'
 $env:LARP_PIPELINE_WAIT_MS = '4'
 $env:LARP_FSR_VERSION = '3.1'
 $env:LARP_FG_PAUSE_SPEED = '0'
+$env:LARP_FG_MOTION_BLUR = '0'
 $env:LARP_FSR_FG_PROXY = '1'
 $env:LARP_EVEN_PACING = '0'
 $env:LARP_VSYNC = '0'

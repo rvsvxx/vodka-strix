@@ -10,9 +10,17 @@
 //! the clock to presentation if a title paces by them.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
+use std::cell::RefCell;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
+
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
+use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
+use windows_sys::Win32::System::Threading::{
+    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CreateWaitableTimerExW, SetWaitableTimerEx,
+    WaitForSingleObject,
+};
 
 use crate::object::{HRESULT, S_FALSE, S_OK, This};
 
@@ -25,9 +33,115 @@ const ORIGIN: u32 = 0;
 const TOKEN_ON_TIMEOUT: u32 = 2;
 const SIXTIETH: Duration = Duration::from_micros(16_667);
 /// Final spin-wait margin before a frame-wait deadline (`1.5 ms`), absorbing
-/// Windows `sleep()` timer overshoot (~0.5–1.5 ms) for smooth 30/40/60 FPS cap
-/// frame pacing.
+/// Windows waitable-timer wake jitter for smooth 30/40/60 FPS cap frame pacing.
 const SPIN_MARGIN: Duration = Duration::from_micros(1500);
+const TIMER_ALL_ACCESS_FLAGS: u32 = 0x001F_0003;
+
+fn qpc_frequency() -> u64 {
+    static FREQ: AtomicU64 = AtomicU64::new(0);
+    let cached = FREQ.load(Ordering::Relaxed);
+    if cached != 0 {
+        return cached;
+    }
+    let mut freq = 0i64;
+    // SAFETY: valid stack pointer to i64.
+    let ok = unsafe { QueryPerformanceFrequency(&mut freq) };
+    let val = if ok != 0 && freq > 0 { freq as u64 } else { 10_000_000 };
+    FREQ.store(val, Ordering::Relaxed);
+    val
+}
+
+fn qpc_now() -> i64 {
+    let mut now = 0i64;
+    // SAFETY: valid stack pointer to i64.
+    unsafe { QueryPerformanceCounter(&mut now) };
+    now
+}
+
+struct ThreadTimer {
+    handle: HANDLE,
+}
+
+impl ThreadTimer {
+    fn new() -> Self {
+        // SAFETY: null security attributes and name; valid flags.
+        let mut handle = unsafe {
+            CreateWaitableTimerExW(
+                std::ptr::null(),
+                std::ptr::null(),
+                CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                TIMER_ALL_ACCESS_FLAGS,
+            )
+        };
+        if handle.is_null() {
+            // Fallback to standard waitable timer when high-res timers are unavailable.
+            // SAFETY: null security attributes and name; valid flags.
+            handle = unsafe {
+                CreateWaitableTimerExW(
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                    TIMER_ALL_ACCESS_FLAGS,
+                )
+            };
+        }
+        Self { handle }
+    }
+
+    fn wait_ticks(&self, remaining_ticks: i64, freq: u64) -> bool {
+        if self.handle.is_null() || remaining_ticks <= 0 || freq == 0 {
+            return false;
+        }
+        let due_100ns = if freq == 10_000_000 {
+            remaining_ticks.max(1)
+        } else {
+            (((remaining_ticks as i128 * 10_000_000) + (freq as i128) - 1) / (freq as i128))
+                .max(1) as i64
+        };
+        let due = -due_100ns;
+        // SAFETY: valid timer handle and stack due time; no APC or reason context.
+        let set_ok = unsafe {
+            SetWaitableTimerEx(
+                self.handle,
+                &due,
+                0,
+                None,
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                0,
+            )
+        };
+        if set_ok == 0 {
+            return false;
+        }
+        let timeout_ms = (((remaining_ticks as u128 * 1000) + (freq as u128) - 1) / (freq as u128))
+            .saturating_add(10)
+            .min(0xFFFF_FFFE) as u32;
+        // SAFETY: valid timer handle.
+        unsafe { WaitForSingleObject(self.handle, timeout_ms) == WAIT_OBJECT_0 }
+    }
+}
+
+impl Drop for ThreadTimer {
+    fn drop(&mut self) {
+        if !self.handle.is_null() {
+            // SAFETY: owned waitable timer handle.
+            unsafe { CloseHandle(self.handle) };
+        }
+    }
+}
+
+thread_local! {
+    static THREAD_TIMER: RefCell<Option<ThreadTimer>> = const { RefCell::new(None) };
+}
+
+fn wait_with_thread_timer(remaining_ticks: i64, freq: u64) -> bool {
+    THREAD_TIMER.with(|slot| {
+        let mut guard = slot.borrow_mut();
+        let timer = guard.get_or_insert_with(ThreadTimer::new);
+        timer.wait_ticks(remaining_ticks, freq)
+    })
+}
 
 /// Splits a wait duration into `(coarse_sleep, spin_tail)`: sleeps up to
 /// [`SPIN_MARGIN`] before the deadline and spins the remaining tail.
@@ -42,22 +156,135 @@ fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
     }
 }
 
-/// Hybrid sleep + `SPIN_MARGIN` spin tail wait; returns immediately when
-/// `wait` is zero.
+/// Hybrid high-resolution waitable timer + `SPIN_MARGIN` QPC spin tail wait;
+/// returns immediately when `wait` is zero or overflows `Instant`.
 fn sleep_then_spin(wait: Duration) {
-    if wait.is_zero() {
+    if wait.is_zero() || Instant::now().checked_add(wait).is_none() {
         return;
     }
-    let Some(deadline) = Instant::now().checked_add(wait) else {
+    let freq = qpc_frequency();
+    let now = qpc_now();
+    let wait_ticks = ((wait.as_nanos().min(i64::MAX as u128) * u128::from(freq)) / 1_000_000_000)
+        .min(i64::MAX as u128) as i64;
+    let Some(deadline) = now.checked_add(wait_ticks) else {
         return;
     };
     let (coarse, _) = sleep_spin_split(wait);
     if !coarse.is_zero() {
-        std::thread::sleep(coarse);
+        let coarse_ticks =
+            ((coarse.as_nanos().min(i64::MAX as u128) * u128::from(freq)) / 1_000_000_000)
+                .min(i64::MAX as u128) as i64;
+        if !wait_with_thread_timer(coarse_ticks, freq) {
+            let rem_ms = coarse.as_millis() as u64;
+            if rem_ms > 1 {
+                std::thread::sleep(Duration::from_millis(rem_ms - 1));
+            }
+        }
     }
-    while Instant::now() < deadline {
+    while qpc_now() < deadline {
         std::hint::spin_loop();
     }
+}
+
+/// Exact QPC tick accumulator with remainder tracking so fractional frame rates
+/// (such as 60 Hz at 10 MHz QPC) never accumulate rounding drift.
+#[derive(Clone, Copy)]
+struct StepAccumulator {
+    base_ticks: u64,
+    rem_per_frame: u64,
+    denom: u64,
+    rem_accum: u64,
+}
+
+impl StepAccumulator {
+    fn from_fps(fps: u32, freq: u64) -> Self {
+        let denom = u64::from(fps.max(1));
+        Self {
+            base_ticks: freq / denom,
+            rem_per_frame: freq % denom,
+            denom,
+            rem_accum: 0,
+        }
+    }
+
+    fn from_interval_us(us: u64, freq: u64) -> Self {
+        let denom = 1_000_000u64;
+        let total = u128::from(freq) * u128::from(us.max(1));
+        Self {
+            base_ticks: (total / u128::from(denom)) as u64,
+            rem_per_frame: (total % u128::from(denom)) as u64,
+            denom,
+            rem_accum: 0,
+        }
+    }
+
+    fn next_step_ticks(&mut self) -> i64 {
+        self.rem_accum += self.rem_per_frame;
+        let mut ticks = self.base_ticks;
+        if self.rem_accum >= self.denom {
+            self.rem_accum -= self.denom;
+            ticks += 1;
+        }
+        ticks as i64
+    }
+}
+
+struct QpcPacer {
+    step: StepAccumulator,
+    next_deadline: Option<i64>,
+}
+
+static QPC_PACER: Mutex<Option<QpcPacer>> = Mutex::new(None);
+
+fn set_qpc_pacer_fps(fps: u32) {
+    let freq = qpc_frequency();
+    *QPC_PACER.lock().unwrap_or_else(|e| e.into_inner()) = Some(QpcPacer {
+        step: StepAccumulator::from_fps(fps, freq),
+        next_deadline: None,
+    });
+}
+
+fn set_qpc_pacer_interval_us(us: u64) {
+    let freq = qpc_frequency();
+    *QPC_PACER.lock().unwrap_or_else(|e| e.into_inner()) = Some(QpcPacer {
+        step: StepAccumulator::from_interval_us(us, freq),
+        next_deadline: None,
+    });
+}
+
+fn qpc_pacer_wait_duration(interval: Duration) -> Duration {
+    let freq = qpc_frequency();
+    let mut guard = QPC_PACER.lock().unwrap_or_else(|e| e.into_inner());
+    let pacer = guard.get_or_insert_with(|| QpcPacer {
+        step: StepAccumulator::from_interval_us(interval.as_micros().max(1) as u64, freq),
+        next_deadline: None,
+    });
+    let now = qpc_now();
+    let Some(deadline) = pacer.next_deadline else {
+        return Duration::ZERO;
+    };
+    if now >= deadline {
+        return Duration::ZERO;
+    }
+    let rem_ticks = (deadline - now) as u128;
+    let ns = (rem_ticks * 1_000_000_000) / u128::from(freq);
+    Duration::from_nanos(ns.min(u64::MAX as u128) as u64)
+}
+
+fn qpc_pacer_advance(interval: Duration) {
+    let freq = qpc_frequency();
+    let mut guard = QPC_PACER.lock().unwrap_or_else(|e| e.into_inner());
+    let pacer = guard.get_or_insert_with(|| QpcPacer {
+        step: StepAccumulator::from_interval_us(interval.as_micros().max(1) as u64, freq),
+        next_deadline: None,
+    });
+    let now = qpc_now();
+    let step_ticks = pacer.step.next_step_ticks();
+    let anchor = match pacer.next_deadline {
+        Some(target) if now <= target => target,
+        _ => now,
+    };
+    pacer.next_deadline = Some(anchor.saturating_add(step_ticks));
 }
 
 struct Clock {
@@ -69,23 +296,7 @@ struct Clock {
 
 static CLOCK: Mutex<Option<Clock>> = Mutex::new(None);
 static FRAME: AtomicU64 = AtomicU64::new(0);
-// Port of LarpCity d61fde2856d0 / Zelbrad VIda-LARP 6426a77.
-static LAST_BEGIN: Mutex<Option<Instant>> = Mutex::new(None);
-
-pub(crate) fn even_pacing() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| {
-        let on = !matches!(
-            std::env::var("LARP_EVEN_PACING").as_deref().map(str::trim),
-            Ok("0" | "off" | "OFF" | "false" | "FALSE")
-        );
-        if on {
-            tracing::info!("even frame pacing enabled (LARP_EVEN_PACING=0 disables); FSR 2x uses GPU fence timing");
-        }
-        on
-    })
-}
-
+#[cfg(test)]
 fn paced_start(previous: Option<Instant>, interval: Duration, now: Instant) -> Instant {
     let target = previous.map_or(now, |t| t + interval);
     // Keep tiny wake-up errors off the next tick, but rebase on real stalls.
@@ -100,6 +311,20 @@ fn paced_start(previous: Option<Instant>, interval: Duration, now: Instant) -> I
 /// `SetFrameIntervalX` during that commit window eliminates the 1-change lag.
 static LIVE_OVERRIDE_US: AtomicU64 = AtomicU64::new(0);
 static LIVE_OVERRIDE_UNTIL: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn even_pacing() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = !matches!(
+            std::env::var("LARP_EVEN_PACING").as_deref().map(str::trim),
+            Ok("0" | "off" | "OFF" | "false" | "FALSE")
+        );
+        if on {
+            tracing::info!("even frame pacing enabled (LARP_EVEN_PACING=0 disables); high-res waitable timer + QPC spin");
+        }
+        on
+    })
+}
 
 /// Applies a live `frame_rate` cap from the layer's F10 settings menu immediately
 /// and shields the clock against the title's stale `SetFrameIntervalX` calls
@@ -117,6 +342,7 @@ pub fn apply_live_fps(fps: Option<u32>) {
     let interval = Duration::from_micros(us);
     tracing::info!(fps, ?interval, "frame interval: applied live frame_rate setting");
     set_clock_interval(interval);
+    set_qpc_pacer_fps(fps);
 }
 
 fn set_clock_interval(interval: Duration) {
@@ -164,6 +390,7 @@ pub(crate) extern "system" fn set_interval(
     let interval = effective_interval_us(length);
     tracing::info!(?interval, asked_us = length, "frame interval: asked by the title");
     set_clock_interval(interval);
+    set_qpc_pacer_interval_us(interval.as_micros().max(1) as u64);
     S_OK
 }
 
@@ -248,9 +475,7 @@ pub(crate) extern "system" fn wait(
     // time-out shorter than a tick) answer as before.
     let even = origin && even_pacing() && limit >= interval;
     if even {
-        let last = *LAST_BEGIN.lock().unwrap_or_else(|e| e.into_inner());
-        let now = Instant::now();
-        wait = paced_start(last, interval, now).saturating_duration_since(now);
+        wait = qpc_pacer_wait_duration(interval);
     } else if limit >= wait
         && tick > last(kind).load(Ordering::Relaxed) + 1
     {
@@ -267,8 +492,7 @@ pub(crate) extern "system" fn wait(
         sleep_then_spin(wait);
         last(kind).fetch_max(tick, Ordering::Relaxed);
         if even {
-            let mut last = LAST_BEGIN.lock().unwrap_or_else(|e| e.into_inner());
-            *last = Some(paced_start(*last, interval, Instant::now()));
+            qpc_pacer_advance(interval);
         }
         S_OK
     };
@@ -380,5 +604,22 @@ mod tests {
 
         apply_live_fps(None);
         FRAME.store(saved_frame, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn qpc_step_accumulator_has_zero_drift_at_60_fps() {
+        let mut step = StepAccumulator::from_fps(60, 10_000_000);
+        let sum: i64 = (0..60).map(|_| step.next_step_ticks()).sum();
+        assert_eq!(sum, 10_000_000);
+    }
+
+    #[test]
+    fn thread_waitable_timer_handles_short_wait() {
+        let timer = ThreadTimer::new();
+        assert!(!timer.handle.is_null());
+        let freq = qpc_frequency();
+        let t0 = qpc_now();
+        assert!(timer.wait_ticks((freq / 1000) as i64, freq));
+        assert!(qpc_now() > t0);
     }
 }

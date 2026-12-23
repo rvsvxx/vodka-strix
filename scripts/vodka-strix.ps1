@@ -28,8 +28,22 @@ function Invoke-FetchRuntimes {
     if (-not (Test-Path -LiteralPath $GetRuntimes)) {
         throw "Missing $GetRuntimes"
     }
-    Write-Host "[vodka-strix] Downloading/verifying D3D12, FSR, SDL3, and replacement shaders..." -ForegroundColor Cyan
-    & $GetRuntimes -Components Shaders,D3D12,FSR,SDL3
+    Write-Host "[vodka-strix] Downloading/verifying D3D12, FSR, XeSS, and SDL3..." -ForegroundColor Cyan
+    & $GetRuntimes -Destination $RuntimeRoot -Components D3D12,FSR,XeSS,SDL3
+
+    $shaderDir = Join-Path $RuntimeRoot 'shader-replace'
+    $hasLocalShaders = (Test-Path -LiteralPath $shaderDir) -and (@(Get-ChildItem -LiteralPath $shaderDir -Filter '*.dxil' -File -ErrorAction SilentlyContinue).Count -gt 0)
+    try {
+        Write-Host "[vodka-strix] Checking replacement shaders..." -ForegroundColor Cyan
+        & $GetRuntimes -Destination $RuntimeRoot -Components Shaders
+    } catch {
+        Write-Warning "Could not download replacement shaders: $($_.Exception.Message)"
+        if ($hasLocalShaders) {
+            Write-Host "[vodka-strix] Existing local shaders in '$shaderDir' were kept intact." -ForegroundColor Yellow
+        } else {
+            Write-Host "[vodka-strix] D3D12, FSR, XeSS, and SDL3 are ready. Upstream skuza-oss/vodka is offline (HTTP 451); copy an existing shader-replace folder via Option 7 if you have one." -ForegroundColor Yellow
+        }
+    }
 }
 
 function Invoke-MigrateRunner {
@@ -165,7 +179,7 @@ while ($true) {
     Write-Host "3. Benchmark - Xbox Series S"
     Write-Host "4. Benchmark - Xbox Series X"
     Write-Host "5. Pre-compile Shaders (Offline Cache)"
-    Write-Host "6. Download / Verify Runtimes (D3D12, FSR, SDL3, Shaders)"
+    Write-Host "6. Download / Verify Runtimes (D3D12, FSR, XeSS, SDL3, Shaders)"
     Write-Host "7. Migrate Saves & Runtimes from Another Runner Build"
     Write-Host "8. Upgrade vodka-strix to Latest GitHub Release"
     Write-Host "0. Exit"

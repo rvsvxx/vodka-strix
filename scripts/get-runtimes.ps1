@@ -218,6 +218,7 @@ function Sync-LatestOgVodkaShaders {
     $tag = 'latest'
     $zipUrl = 'https://github.com/skuza-oss/vodka/releases/latest/download/vodka-win64.zip'
     $sumUrl = 'https://github.com/skuza-oss/vodka/releases/latest/download/SHA256SUMS.txt'
+    $apiError = ''
     try {
         $rel = Get-LatestOgVodkaRelease
         $tag = "$($rel.tag_name)".Trim()
@@ -228,7 +229,8 @@ function Sync-LatestOgVodkaShaders {
             $sumUrl = $sumAsset.browser_download_url
         }
     } catch {
-        Write-Warning "GitHub API unavailable ($($_.Exception.Message)); falling back to direct release URL."
+        $apiError = $_.Exception.Message
+        Write-Warning "GitHub API unavailable ($apiError); falling back to direct release URL."
     }
 
     $trustedHosts = @('github.com', 'api.github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'codeload.github.com')
@@ -239,7 +241,22 @@ function Sync-LatestOgVodkaShaders {
         }
     }
 
-    $sumsText = Invoke-RestMethod -Uri $sumUrl -Headers @{ 'User-Agent' = 'VODKA-Launcher/latest' } -TimeoutSec 20
+    $hasLocalDxil = (Test-Path -LiteralPath $Folder) -and (@(Get-ChildItem -LiteralPath $Folder -Filter '*.dxil' -File -ErrorAction SilentlyContinue).Count -gt 0)
+    try {
+        $sumsText = Invoke-RestMethod -Uri $sumUrl -Headers @{ 'User-Agent' = 'VODKA-Launcher/latest' } -TimeoutSec 20
+    } catch {
+        $msg = $_.Exception.Message
+        if ($apiError -match '451' -or $msg -match '451' -or ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 451)) {
+            $reason = 'skuza-oss/vodka is disabled on GitHub (HTTP 451 Unavailable For Legal Reasons)'
+        } else {
+            $reason = "Could not reach OG VODKA release ($sumUrl): $msg"
+        }
+        if ($hasLocalDxil) {
+            Write-Warning "$reason. Keeping existing local replacement shaders in '$Folder'."
+            return
+        }
+        throw "$reason. Run with -Components D3D12,FSR,XeSS,SDL3 instead, or copy an existing shader-replace folder."
+    }
     $expectedZipSha = $null
     foreach ($line in ("$sumsText" -split "`r?`n")) {
         $trimmed = $line.Trim()
