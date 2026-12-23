@@ -147,6 +147,25 @@ function Invoke-UpgradeStrix {
     Write-Host "[upgrade] Upgraded to $tag ($variant). Your game-path.txt, runtimes, saves, and settings were preserved." -ForegroundColor Green
 }
 
+function Invoke-EnableLargePages {
+    Write-Host "[large-pages] Checking Windows 2 MB Large Pages privilege (SeLockMemoryPrivilege)..." -ForegroundColor Cyan
+    $current = (whoami /priv | Select-String 'SeLockMemoryPrivilege')
+    if ($current -and ($current.Line -match 'Enabled|Disabled')) {
+        Write-Host "[large-pages] Privilege already assigned to this account:" -ForegroundColor Green
+        Write-Host "  $($current.Line.Trim())"
+        Write-Host "[large-pages] play-strix.ps1 automatically sets MIMALLOC_ALLOW_LARGE_OS_PAGES=1 on systems with >16 GB RAM."
+        return
+    }
+    Write-Host "[large-pages] SeLockMemoryPrivilege is not currently assigned to $env:USERDOMAIN\$env:USERNAME." -ForegroundColor Yellow
+    Write-Host "  This requires a one-time Administrator step in Local Security Policy (secpol.msc):"
+    Write-Host "  Security Settings -> Local Policies -> User Rights Assignment -> Lock pages in memory -> Add '$env:USERDOMAIN\$env:USERNAME'"
+    Write-Host "  Then sign out and back in. After that, play-strix.ps1 uses 2 MB Large Pages automatically (>16 GB RAM)."
+    $open = (Read-Host "Open Local Security Policy (secpol.msc) now? [y/N]").Trim()
+    if ($open -match '^(y|yes)$') {
+        Start-Process secpol.msc
+    }
+}
+
 function Invoke-RunConsole([string]$Console, [switch]$Benchmark) {
     $params = @{ Console = $Console }
     if ($Benchmark) { $params['Benchmark'] = $true }
@@ -182,6 +201,7 @@ while ($true) {
     Write-Host "6. Download / Verify Runtimes (D3D12, FSR, XeSS, SDL3, Shaders)"
     Write-Host "7. Migrate Saves & Runtimes from Another Runner Build"
     Write-Host "8. Upgrade vodka-strix to Latest GitHub Release"
+    Write-Host "9. Check / Enable 2 MB Large Pages (Zen 5 TLB Boost)"
     Write-Host "0. Exit"
     Write-Host ""
     $sel = (Read-Host "Choose an option").Trim()
@@ -194,6 +214,7 @@ while ($true) {
         '6' { Invoke-FetchRuntimes; pause }
         '7' { Invoke-MigrateRunner; pause }
         '8' { Invoke-UpgradeStrix; pause }
+        '9' { Invoke-EnableLargePages; pause }
         '0' { return }
         default { Write-Host "Invalid option." -ForegroundColor Yellow; Start-Sleep -Seconds 1 }
     }

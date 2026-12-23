@@ -152,8 +152,8 @@ pub(crate) fn premake(heap: &crate::descriptor::Heap, host: &crate::descriptor::
     {
         let mut g = pool.lock.lock().unwrap_or_else(|e| e.into_inner());
         *g = Some(job.clone());
-        pool.posted.notify_all();
     }
+    pool.posted.notify_all();
     job.work();
     let mut g = pool.lock.lock().unwrap_or_else(|e| e.into_inner());
     while job.done.load(Ordering::Acquire) < job.slots.len() {

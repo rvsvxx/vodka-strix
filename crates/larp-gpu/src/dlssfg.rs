@@ -716,15 +716,10 @@ pub(crate) fn dispatched(list: &HostList, title_list: This, d: &Dispatched) {
     const DEPTH_READ: u32 = 0x20;
     const NON_PIXEL_SHADER_RESOURCE: u32 = 0x40;
     let keep_srv = crate::barriers::keep_srv_layout();
-    let (Some((mut to_copy, mut back_from_copy, depth_is_dsr)), Some((v_to, v_back, vectors_is_dsr))) = (
-        crate::barriers::bracket_in_list(list, &depth_copy, crate::barriers::ACCESS_COPY_SOURCE),
-        crate::barriers::bracket_in_list(list, &vectors_copy, crate::barriers::ACCESS_COPY_SOURCE),
-    ) else {
-        // Under `LARP_KEEP_SRV_LAYOUT=1`, skip the input copy when this list
-        // did not establish the layout of depth/vectors rather than guessing.
-        pending_input(title_list, None);
-        return;
-    };
+    let ((mut to_copy, mut back_from_copy, depth_is_dsr), (v_to, v_back, vectors_is_dsr)) = (
+        crate::barriers::bracket_in_list_or_srv(list, &depth_copy, crate::barriers::ACCESS_COPY_SOURCE),
+        crate::barriers::bracket_in_list_or_srv(list, &vectors_copy, crate::barriers::ACCESS_COPY_SOURCE),
+    );
     to_copy.extend(v_to);
     back_from_copy.extend(v_back);
     // When `LARP_KEEP_SRV_LAYOUT=1`, title textures (`rest().is_none()`) are

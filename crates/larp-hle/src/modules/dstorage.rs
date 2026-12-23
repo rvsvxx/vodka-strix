@@ -699,15 +699,37 @@ fn yield_to_translators() {
     }
 }
 
+/// `LARP_DSTORAGE_BARRIER_PRIO=0|off` restores pure weighted round-robin
+/// across all priority classes. Enabled by default so realtime streaming
+/// ring queues (`class == 3`) drain in FIFO submission order instead of
+/// stalling behind large virtual-time credits from earlier reads.
+fn barrier_prio_enabled() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        !matches!(
+            std::env::var("LARP_DSTORAGE_BARRIER_PRIO")
+                .ok()
+                .as_deref()
+                .map(str::trim),
+            Some("0" | "off" | "false" | "OFF" | "FALSE")
+        )
+    })
+}
+
 impl Lanes {
-    /// Starts the next read of the class with the least virtual time, from
-    /// its lane that has started the fewest bytes, if the staging buffer
-    /// has room for it (or nothing else holds any). If the winning lane's
-    /// front request exceeds remaining staging, allows up to `MAX_HOL_BYPASS`
-    /// smaller front requests from other lanes to bypass, then pauses bypasses
-    /// until in-flight staging drains enough for the blocked winner (or
+    /// Starts the next read of the most deserving lane if staging has room
+    /// for it (or nothing else holds any). When `barrier_prio_enabled()` is
+    /// true, realtime lanes (`class == 3`) drain in FIFO submission order
+    /// ahead of lower priority classes. If the winning lane's front request
+    /// exceeds remaining staging, allows up to `MAX_HOL_BYPASS` smaller front
+    /// requests from other lanes to bypass, then pauses bypasses until
+    /// in-flight staging drains enough for the blocked winner (or
     /// `staged == 0` for oversized requests).
     fn start(&mut self) -> Option<Job> {
+        self.start_with_prio(barrier_prio_enabled())
+    }
+
+    fn start_with_prio(&mut self, barrier_prio: bool) -> Option<Job> {
         if let Some(blocked) = self.blocked {
             let still_front = self
                 .lanes
@@ -722,7 +744,13 @@ impl Lanes {
         let clock = self.clock;
         let staged = self.staged;
         let staging = self.staging;
-        let key = |l: &Lane, seq: u64| (clock[l.class], l.class, l.clock, seq);
+        let key = |l: &Lane, seq: u64| {
+            if barrier_prio && l.class == 3 {
+                (0u8, 0u64, 0usize, 0u64, seq)
+            } else {
+                (1u8, clock[l.class], l.class, l.clock, seq)
+            }
+        };
         let fits = |bytes: u64| staged == 0 || staged.saturating_add(bytes) <= staging;
 
         let (_, winner_id, winner_seq, winner_staging) = self
@@ -1904,5 +1932,45 @@ mod queue_tests {
             .expect("small stream resumes once oversized finishes");
         assert_eq!(resumed.lane, 2);
         lanes.finish(&resumed, Ok(()));
+    }
+
+    #[test]
+    fn start_drains_realtime_lanes_in_fifo_order_when_barrier_prio_enabled() {
+        // Priority 2 -> class 3 (Realtime), priority 1 -> class 2 (High).
+        let mut lanes = test_lanes(64 << 20);
+        lanes.lanes.insert(1, Lane::new(2, 32));
+        lanes.lanes.insert(2, Lane::new(2, 32));
+        lanes.lanes.insert(3, Lane::new(1, 32));
+
+        // Give class 3 a huge virtual-time penalty so weighted round-robin
+        // alone would starve it behind class 2.
+        lanes.clock[3] = 1_000_000;
+        lanes.lanes.get_mut(&1).unwrap().clock = 500_000;
+
+        push_read(&mut lanes, 1, 1 << 20); // seq 0 (realtime, lane 1, high lane clock)
+        push_read(&mut lanes, 3, 1 << 20); // seq 1 (high priority)
+        push_read(&mut lanes, 2, 1 << 20); // seq 2 (realtime, lane 2, low lane clock)
+
+        // With barrier_prio=true, realtime lanes drain strictly by seq (0 then 2),
+        // ahead of class 2 (seq 1).
+        let first = lanes.start_with_prio(true).unwrap();
+        assert_eq!(first.lane, 1);
+        assert_eq!(first.seq, 0);
+        let second = lanes.start_with_prio(true).unwrap();
+        assert_eq!(second.lane, 2);
+        assert_eq!(second.seq, 2);
+        let third = lanes.start_with_prio(true).unwrap();
+        assert_eq!(third.lane, 3);
+        assert_eq!(third.seq, 1);
+
+        // With barrier_prio=false, weighted round-robin picks class 2 first.
+        let mut lanes_off = test_lanes(64 << 20);
+        lanes_off.lanes.insert(1, Lane::new(2, 32));
+        lanes_off.lanes.insert(3, Lane::new(1, 32));
+        lanes_off.clock[3] = 1_000_000;
+        push_read(&mut lanes_off, 1, 1 << 20);
+        push_read(&mut lanes_off, 3, 1 << 20);
+        let pick = lanes_off.start_with_prio(false).unwrap();
+        assert_eq!(pick.lane, 3);
     }
 }

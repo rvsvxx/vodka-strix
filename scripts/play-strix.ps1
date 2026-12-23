@@ -9,7 +9,8 @@ param(
     [ValidateSet('series-s', 'series-x')]
     [string]$Console = 'series-s',
     [switch]$PrepareOnly,
-    [switch]$Benchmark
+    [switch]$Benchmark,
+    [switch]$CardTimes
 )
 
 $ErrorActionPreference = 'Stop'
@@ -92,6 +93,11 @@ if (Test-Path -LiteralPath $ProfileSettings) {
     Copy-Item -LiteralPath $ProfileSettings -Destination $ActiveSettings -Force
 }
 
+if ($CardTimes) {
+    $env:LARP_CARD_TIMES = '1'
+    Write-Host "[vodka-strix] GPU per-pass profiler enabled (LARP_CARD_TIMES=1)"
+}
+
 if ($Benchmark) {
     $LogsDir = Join-Path $DataRoot 'logs'
     New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
@@ -117,7 +123,14 @@ $env:LARP_HEAP_DIRECT = '1'
 $env:LARP_HEAP_GAP = '4096'
 $env:LARP_OBJECT_DIRECT = '1'
 Remove-Item Env:LARP_KEEP_SRV_LAYOUT -ErrorAction SilentlyContinue
-$env:LARP_RT_FAST_TRACE = '1'
+$env:LARP_RT_FAST_TRACE = 'all'
+$env:LARP_DSTORAGE_BARRIER_PRIO = '1'
+if (-not $env:MIMALLOC_ALLOW_LARGE_OS_PAGES) {
+    $totalRamGiB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+    if ($totalRamGiB -gt 16) {
+        $env:MIMALLOC_ALLOW_LARGE_OS_PAGES = '1'
+    }
+}
 $env:LARP_ANISOTROPY = '0'
 $env:LARP_MIP_BIAS = '0'
 $env:LARP_SPARSE_CHECK = '0'
@@ -144,6 +157,21 @@ Push-Location $RuntimeRoot
 try {
     if ($PrepareOnly) {
         & $VodkaExe prepare-shaders (Split-Path -Parent $GameExe) --pipelines
+    } elseif ($CardTimes) {
+        $LogsDir = Join-Path $DataRoot 'logs'
+        New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
+        $tsLog = Get-Date -Format 'yyyyMMdd-HHmmss'
+        $ProfileLog = Join-Path $LogsDir "profile-$Console-$tsLog.log"
+        Write-Host "[vodka-strix] Saving GPU profile output to $ProfileLog"
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            & $VodkaExe run $GameExe --execute --console $Console 2>&1 | ForEach-Object {
+                if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.ToString() } else { $_ }
+            } | Tee-Object -FilePath $ProfileLog
+        } finally {
+            $ErrorActionPreference = $prevEap
+        }
     } else {
         & $VodkaExe run $GameExe --execute --console $Console
     }

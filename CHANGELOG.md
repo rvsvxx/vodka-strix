@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0-strix
+
+### Added
+- FIFO realtime DirectStorage queue draining (`LARP_DSTORAGE_BARRIER_PRIO`, default on; `0`/`off` restores pure weighted round-robin) in `crates/larp-hle/src/modules/dstorage.rs`, with unit test coverage.
+- Automatic `MIMALLOC_ALLOW_LARGE_OS_PAGES=1` on systems with more than 16 GB RAM in `scripts/play-strix.ps1` (respecting any explicit user override).
+- Option 9 in `scripts/vodka-strix.ps1` to check `SeLockMemoryPrivilege` and open Local Security Policy (`secpol.msc`) for one-time 2 MB Large Pages setup.
+- Two-stage Zen 5 Profile-Guided Optimization (PGO) scaffold script (`scripts/build-pgo-z13.ps1`) using `llvm-profdata.exe` from the active Rust toolchain (explicit exit flush deferred to a future release).
+- Gameplay-only (22 to 100 ms) FPS breakdown in `scripts/bench-z13.ps1` to exclude 16.67 ms menu/loading frames from benchmark comparisons.
+
+### Changed
+- Default shipped resolution confirmed at `1920x1080` (`resolution.txt` stays gitignored/local-only).
+- Deferred `pool.posted.notify_all()` until after releasing `pool.lock` in `crates/larp-gpu/src/heappass.rs` to reduce helper wakeup contention.
+- Restored `bracket_in_list_or_srv` in `crates/larp-gpu/src/barriers.rs` and `crates/larp-gpu/src/dlssfg.rs` as opt-in support while keeping `LARP_KEEP_SRV_LAYOUT` off by default in `scripts/play-strix.ps1` (A/B test at 1440p Balanced measured 22.7 fps with it on vs 23.8 fps with it off).
+- Fixed `LARP_RT_FAST_TRACE` in `scripts/play-strix.ps1` from `1` (which silently fell back to `TlasOnly` in `rt.rs`) to `all`.
+- Fixed `tools/*.cmd` runner paths to point to `..\scripts\play-strix.ps1` and `..\scripts\bench-z13.ps1`, added `-CardTimes` switch with automatic log teeing to `vodka-z13-data\logs\profile-*.log` in `scripts/play-strix.ps1`.
+- Note: VODKA 0.9.1 `shader-replace` compute shaders caused horizontal shadow striping on RDNA 3.5 and were rolled back to the 1.2.1 pack (`runtime-z13/shader-replace`).
+
 ## 1.2.1-strix
 
 ### Added
