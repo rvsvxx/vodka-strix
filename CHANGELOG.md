@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.1-strix
+
+### Added
+- High-resolution waitable timer and QPC step accumulator frame pacer in `crates/larp-gpu/src/frame.rs` for lower jitter at 30/40/60 FPS caps.
+- `XeSS` runtime component added to Option 6 in `scripts/vodka-strix.ps1`.
+- Optional gitignored `resolution.txt` local override in `scripts/play-strix.ps1` while keeping `1920x1080` as the default resolution.
+
+### Fixed
+- Option 6 runtime setup (`scripts/vodka-strix.ps1` and `scripts/get-runtimes.ps1`) now downloads `D3D12`, `FSR`, `XeSS`, and `SDL3` directly into `RuntimeRoot` first, and handles upstream `skuza-oss/vodka` HTTP 451 (Unavailable For Legal Reasons) with a clear warning instead of aborting setup.
+
+### Changed
+- Updated default Series S/X presets (`presets/settings-series-s.ini` and `presets/settings-series-x.ini`) to FSR Performance, XeSS Frame Generation, `draw_scale = 100%`, and default RT quality tiers.
+- Updated `crates/larp-gpu/src/barriers.rs` and `crates/larp-gpu/src/dlssfg.rs` layout handling (removed `bracket_in_list_or_srv`).
+
 ## 1.2.0-strix
 
 ### Added
