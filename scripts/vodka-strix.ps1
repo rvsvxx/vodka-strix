@@ -47,7 +47,7 @@ function Invoke-FetchRuntimes {
 }
 
 function Invoke-MigrateRunner {
-    $src = (Read-Host "Enter path to your previous runner folder (e.g. vodka-rdna or larp) or press Enter to check %LOCALAPPDATA%\larp").Trim().Trim('"')
+    $src = (Read-Host "Enter path to your previous runner folder, runtime-z13, or shader-replace folder (or press Enter to check %LOCALAPPDATA%\larp)").Trim().Trim('"')
     $destData = Join-Path (Get-DataRoot) 'data'
     New-Item -ItemType Directory -Force -Path $destData | Out-Null
 
@@ -57,14 +57,53 @@ function Invoke-MigrateRunner {
             Copy-Item -LiteralPath $oldGamePath -Destination (Join-Path $Root 'game-path.txt') -Force
             Write-Host "[migrate] Copied game-path.txt" -ForegroundColor Green
         }
-        foreach ($sub in @('d3d12', 'fsr', 'xess', 'sdl3', 'shader-replace')) {
-            $s = Join-Path $src $sub
-            $d = Join-Path $RuntimeRoot $sub
-            if ((Test-Path -LiteralPath $s) -and -not (Test-Path -LiteralPath $d)) {
-                Copy-Item -LiteralPath $s -Destination $d -Recurse -Force
-                Write-Host "[migrate] Copied runtime folder: $sub" -ForegroundColor Green
+        $srcRoots = @($src, (Join-Path $src 'runtime-z13')) | Where-Object { Test-Path -LiteralPath $_ -PathType Container }
+        foreach ($sr in $srcRoots) {
+            foreach ($sub in @('D3D12', 'd3d12', 'fsr', 'xess', 'sdl3')) {
+                $s = Join-Path $sr $sub
+                $d = Join-Path $RuntimeRoot $sub
+                if ((Test-Path -LiteralPath $s -PathType Container) -and -not (Test-Path -LiteralPath $d)) {
+                    Copy-Item -LiteralPath $s -Destination $d -Recurse -Force
+                    Write-Host "[migrate] Copied runtime folder: $sub" -ForegroundColor Green
+                }
+            }
+            $sdlSrc = Join-Path $sr 'SDL3.dll'
+            $sdlDst = Join-Path $RuntimeRoot 'SDL3.dll'
+            if ((Test-Path -LiteralPath $sdlSrc -PathType Leaf) -and -not (Test-Path -LiteralPath $sdlDst)) {
+                Copy-Item -LiteralPath $sdlSrc -Destination $sdlDst -Force
+                Write-Host "[migrate] Copied SDL3.dll" -ForegroundColor Green
             }
         }
+
+        # Smart shader-replace copy: accepts the folder itself, a root build folder, runtime-z13, or a nested shader-replace\shader-replace folder
+        $shaderDst = Join-Path $RuntimeRoot 'shader-replace'
+        $dstDxil = if (Test-Path -LiteralPath $shaderDst) { @(Get-ChildItem -LiteralPath $shaderDst -Filter '*.dxil' -File -ErrorAction SilentlyContinue).Count } else { 0 }
+        if ($dstDxil -eq 0) {
+            $shaderCandidates = @(
+                $src,
+                (Join-Path $src 'shader-replace'),
+                (Join-Path $src 'runtime-z13\shader-replace'),
+                (Join-Path $src 'shader-replace\shader-replace')
+            )
+            $foundShader = $null
+            foreach ($cand in $shaderCandidates) {
+                if ((Test-Path -LiteralPath $cand -PathType Container) -and (@(Get-ChildItem -LiteralPath $cand -Filter '*.dxil' -File -ErrorAction SilentlyContinue).Count -gt 0)) {
+                    $foundShader = $cand
+                    break
+                }
+            }
+            if ($foundShader) {
+                New-Item -ItemType Directory -Force -Path $shaderDst | Out-Null
+                Copy-Item -Path (Join-Path $foundShader '*') -Destination $shaderDst -Recurse -Force
+                $copied = @(Get-ChildItem -LiteralPath $shaderDst -Filter '*.dxil' -File -ErrorAction SilentlyContinue).Count
+                Write-Host "[migrate] Copied $copied .dxil shaders into shader-replace from $foundShader" -ForegroundColor Green
+            } else {
+                Write-Host "[migrate] No .dxil files found in '$src' (checked folder, shader-replace, and runtime-z13\shader-replace)." -ForegroundColor Yellow
+            }
+        } else {
+            Write-Host "[migrate] Existing shader-replace already has $dstDxil .dxil files (kept)." -ForegroundColor DarkGray
+        }
+
         $srcData = Join-Path $src 'data'
         if (Test-Path -LiteralPath $srcData) {
             Copy-Item -LiteralPath (Join-Path $srcData '*') -Destination $destData -Recurse -Force

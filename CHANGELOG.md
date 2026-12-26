@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.0-strix
+
+### Added
+- Live OptiScaler integration module (`crates/larp-gpu/src/optiscaler.rs`) reading and updating `OptiScaler.ini` beside `vodka.exe` with comment and line-ending preservation.
+- Dedicated `Opti` tab inside the in-game `F10` menu (`crates/larp-hle/src/settings/menu.rs`) exposing 9 persisted OptiScaler controls: Frame Generation, FG Multiplier (XeFG 2X-6X), FG Output, FG Input, DX12 Upscaler, Frametime Input, Allowed Frame Ahead, OptiScaler Menu, and OptiScaler FPS Box.
+- OptiScaler interpolated output FPS baked directly into the `F9` performance overlay header and expanded view (`crates/larp-gpu/src/overlay/perf.rs`).
+- Tuned `presets/OptiScaler.ini` preset (`Dx12Upscaler = ffx`, `Enabled = true`, `FGInput = Upscaler`, `FGOutput = XeFG`, `InterpolationCount = 2`, `FTInput = 2`, `AllowedFrameAhead = 2`, `UseMutexForSwapchain = true`, `FramePacingTuning = true`, `FPTSafetyMarginInMs = 0.01`, `FPTVarianceFactor = 0.3`, `ShowFps = false`, `LogToFile = false`), auto-seeded by `scripts/play-strix.ps1` when `dxgi.dll` is present and no user `OptiScaler.ini` exists.
+- Optional `-IncludeShaders` switch in `scripts/package-strix.ps1` (prints a clear warning when omitted so public releases stay free of precompiled `.dxil` binaries).
+
+### Changed
+- Restyled `F9` and `F10` overlays (`crates/larp-gpu/src/overlay.rs`) to the `STRIX` palette matching `vodka-strix-launcher.exe` (`#0e0f11` background, `#111316` title bar, `#16181c` surface, `#38d9c0` teal accent, `#f3f5f7` foreground).
+- Updated `scripts/package-strix.ps1` to bundle `vodka-strix-launcher.exe` when present in the repo root.
+
+### Fixed
+- Pre-launch checks in `scripts/play-strix.ps1` and `strix-launcher/src-tauri/src/main.rs` now verify both `D3D12\D3D12Core.dll` and at least one `.dxil` file in `shader-replace\`, stopping with clear fix instructions instead of crashing with `0x887E0003` or `os error 3`.
+- Smart runtime and shader migration in `scripts/vodka-strix.ps1` (Option 7) and `strix-launcher/src-tauri/src/main.rs`: accepts `shader-replace` directly, a root build folder, `runtime-z13\shader-replace`, or nested `shader-replace\shader-replace`; populates empty destination folders; verifies and reports copied `.dxil` count; and checks `runtime-z13` for `D3D12`, `fsr`, `xess`, `sdl3`, and `SDL3.dll`.
+- Fixed invalid `crowd_density = 20%` and `traffic_density = 20%` values in `presets/settings-series-s.ini` and `presets/settings-series-x.ini` (changed to `25%`).
+
 ## 1.3.0-strix
 
 ### Added

@@ -6,7 +6,8 @@ Builds and packages vodka-strix release ZIPs (x86_64-v3 and znver5) + SHA256SUMS
 param(
     [Parameter(Mandatory)]
     [string]$Version,
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [switch]$IncludeShaders
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,6 +46,11 @@ try {
         New-Item -ItemType Directory -Force -Path $stage, (Join-Path $stage 'scripts'), (Join-Path $stage 'presets') | Out-Null
 
         Copy-Item -LiteralPath $exePath -Destination (Join-Path $stage 'vodka.exe') -Force
+        $builtLauncher = Join-Path $Root 'strix-launcher\src-tauri\target\release\vodka-strix-launcher.exe'
+        $launcherExe = if (Test-Path -LiteralPath $builtLauncher -PathType Leaf) { $builtLauncher } else { Join-Path $Root 'vodka-strix-launcher.exe' }
+        if (Test-Path -LiteralPath $launcherExe -PathType Leaf) {
+            Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $stage 'vodka-strix-launcher.exe') -Force
+        }
         foreach ($f in @('VODKA_STRIX.cmd', 'PLAY_SERIES_S.cmd', 'PLAY_SERIES_X.cmd', 'README.md', 'CHANGELOG.md', 'LICENSE')) {
             Copy-Item -LiteralPath (Join-Path $Root $f) -Destination (Join-Path $stage $f) -Force
         }
@@ -52,6 +58,17 @@ try {
             Copy-Item -LiteralPath (Join-Path $Root "scripts\$s") -Destination (Join-Path $stage "scripts\$s") -Force
         }
         Copy-Item -Path (Join-Path $Root 'presets\*.ini') -Destination (Join-Path $stage 'presets') -Force
+
+        $localShaders = Join-Path $Root 'runtime-z13\shader-replace'
+        if ($IncludeShaders) {
+            if (-not (Test-Path -LiteralPath $localShaders -PathType Container)) {
+                throw "IncludeShaders requested but $localShaders does not exist."
+            }
+            Copy-Item -LiteralPath $localShaders -Destination (Join-Path $stage 'shader-replace') -Recurse -Force
+            Write-Host "[package] Bundled shader-replace from $localShaders" -ForegroundColor Cyan
+        } else {
+            Write-Warning "shader-replace is not bundled (pass -IncludeShaders to include runtime-z13\shader-replace). Fresh installs will need shader-replace copied manually since upstream skuza-oss/vodka is offline (HTTP 451)."
+        }
 
         $zipName = "vodka-strix-$Version-$($v.Name).zip"
         $zipPath = Join-Path $DistDir $zipName

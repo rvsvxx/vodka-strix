@@ -46,7 +46,8 @@ const EFFECT_ROWS: usize = 2;
 
 const PAGES: [Page; 2] = [Page::Picture, Page::Untested];
 const CONTROLS_PAGE: usize = 2;
-const PAGE_COUNT: usize = 3;
+const OPTISCALER_PAGE: usize = 3;
+const PAGE_COUNT: usize = 4;
 
 const AIM_SENS_STEPS: &[f32] = &[
     0.0004, 0.0006, 0.0008, 0.0010, 0.0012, 0.0015, 0.0018, 0.0022, 0.0026, 0.0030, 0.0040, 0.0050,
@@ -610,6 +611,10 @@ fn act_on(s: &mut State, act: u32) {
         act_on_controls(s, act);
         return;
     }
+    if page == OPTISCALER_PAGE {
+        act_on_optiscaler(s, act);
+        return;
+    }
     let list = on_page(s, page);
     let at = s.menu.cursor[page].min(list.len().saturating_sub(1));
     let Some(&o) = list.get(at) else { return };
@@ -789,9 +794,9 @@ fn title_bar(page: usize) -> Row {
     let is_zh = zh::enabled();
     let heading = if is_zh { "设置" } else { "Settings" };
     let names = if is_zh {
-        ["画面", "实验性", "控制"]
+        ["画面", "实验性", "控制", "Opti"]
     } else {
-        ["Picture", "Untested", "Controls"]
+        ["Picture", "Untested", "Controls", "Opti"]
     };
     let mut title = vec![span(1, heading, Tone::Heading)];
     let tabs: Vec<(String, Tone, u16)> = names
@@ -1112,10 +1117,218 @@ fn show_controls(s: &State) {
 }
 
 /// The panel for the menu as it stands, shown from the next present.
+const OPTI_ROW_COUNT: usize = 9;
+
+fn act_on_optiscaler(s: &mut State, act: u32) {
+    let at = s.menu.cursor[OPTISCALER_PAGE].min(OPTI_ROW_COUNT - 1);
+    s.menu.note = None;
+    if act & UP != 0 {
+        s.menu.cursor[OPTISCALER_PAGE] = (at + OPTI_ROW_COUNT - 1) % OPTI_ROW_COUNT;
+    } else if act & DOWN != 0 {
+        s.menu.cursor[OPTISCALER_PAGE] = (at + 1) % OPTI_ROW_COUNT;
+    } else if act & PREV_PAGE != 0 {
+        s.menu.page = (OPTISCALER_PAGE + PAGE_COUNT - 1) % PAGE_COUNT;
+    } else if act & NEXT_PAGE != 0 {
+        s.menu.page = (OPTISCALER_PAGE + 1) % PAGE_COUNT;
+    } else if act & LEFT != 0 && act & CONFIRM == 0 {
+        // Allow quick tab switching with Left/Right like other pages when not editing
+        s.menu.page = (OPTISCALER_PAGE + PAGE_COUNT - 1) % PAGE_COUNT;
+    } else if act & RIGHT != 0 && act & CONFIRM == 0 {
+        s.menu.page = (OPTISCALER_PAGE + 1) % PAGE_COUNT;
+    } else if act & CONFIRM != 0 {
+        let cfg = larp_gpu::optiscaler::status();
+        if !cfg.present {
+            s.menu.note = Some("OptiScaler.ini not found beside vodka.exe.".to_owned());
+            return;
+        }
+        let res = match at {
+            0 => {
+                let next = if cfg.fg_enabled { "false" } else { "true" };
+                larp_gpu::optiscaler::set_key("FrameGen", "Enabled", next)
+            }
+            1 => {
+                let next = (cfg.xefg_count % 5) + 1;
+                larp_gpu::optiscaler::set_key("XeFG", "InterpolationCount", &next.to_string())
+            }
+            2 => {
+                let next = match cfg.fg_output.to_ascii_lowercase().as_str() {
+                    "xefg" => "fsrfg",
+                    "fsrfg" => "nofg",
+                    _ => "XeFG",
+                };
+                larp_gpu::optiscaler::set_key("FrameGen", "FGOutput", next)
+            }
+            3 => {
+                let next = match cfg.fg_input.to_ascii_lowercase().as_str() {
+                    "upscaler" => "fsrfg",
+                    "fsrfg" => "nofg",
+                    _ => "Upscaler",
+                };
+                larp_gpu::optiscaler::set_key("FrameGen", "FGInput", next)
+            }
+            4 => {
+                let next = match cfg.dx12_upscaler.to_ascii_lowercase().as_str() {
+                    "ffx" => "xess",
+                    "xess" => "fsr22",
+                    "fsr22" => "fsr21",
+                    "fsr21" => "auto",
+                    _ => "ffx",
+                };
+                larp_gpu::optiscaler::set_key("Upscalers", "Dx12Upscaler", next)
+            }
+            5 => {
+                let next = (cfg.ft_input + 1) % 3;
+                larp_gpu::optiscaler::set_key("FrameGen", "FTInput", &next.to_string())
+            }
+            6 => {
+                let next = (cfg.allowed_frame_ahead % 3) + 1;
+                larp_gpu::optiscaler::set_key("FrameGen", "AllowedFrameAhead", &next.to_string())
+            }
+            7 => {
+                let next = if cfg.overlay_menu { "false" } else { "true" };
+                larp_gpu::optiscaler::set_key("Menu", "OverlayMenu", next)
+            }
+            8 => {
+                let next = if cfg.show_fps { "false" } else { "true" };
+                larp_gpu::optiscaler::set_key("Menu", "ShowFps", next)
+            }
+            _ => Ok(()),
+        };
+        s.menu.note = Some(match res {
+            Ok(()) => "Saved to OptiScaler.ini (restart game or press Insert to apply).".to_owned(),
+            Err(e) => format!("OptiScaler save failed: {e}"),
+        });
+    } else if act & BACK != 0 {
+        close(s);
+    }
+}
+
+fn show_optiscaler(s: &State) {
+    let cfg = larp_gpu::optiscaler::status();
+    let at = s.menu.cursor[OPTISCALER_PAGE].min(OPTI_ROW_COUNT - 1);
+    let mut rows = Vec::new();
+    rows.push(title_bar(OPTISCALER_PAGE));
+    rows.push(row(
+        Band::Plain,
+        vec![
+            span(
+                1,
+                if cfg.present {
+                    "OptiScaler.ini controls (saved live, applies next restart/Insert)."
+                } else {
+                    "OptiScaler not detected beside vodka.exe."
+                },
+                Tone::Dim,
+            ),
+            span(WHEN_AT + 6, format!("{}/{}", at + 1, OPTI_ROW_COUNT), Tone::Dim),
+        ],
+    ));
+    rows.push(rule());
+
+    let items: [(&str, String, &str, Tone); OPTI_ROW_COUNT] = [
+        (
+            "Frame Generation",
+            if cfg.fg_enabled { "on".into() } else { "off".into() },
+            "Enable OptiScaler frame generation on launch (saves to OptiScaler.ini).",
+            if cfg.fg_enabled { Tone::Now } else { Tone::Value },
+        ),
+        (
+            "FG Multiplier (XeFG)",
+            format!("{}X", cfg.xefg_count.clamp(1, 5) + 1),
+            "XeFG interpolation multiplier: 2X to 6X (3X balances latency, 4X smoother gaps).",
+            Tone::Value,
+        ),
+        (
+            "FG Output",
+            cfg.fg_output.clone(),
+            "Frame generation output backend: XeFG (up to 6X), fsrfg (2X), or nofg.",
+            Tone::Value,
+        ),
+        (
+            "FG Input",
+            cfg.fg_input.clone(),
+            "Frame generation input source: Upscaler (recommended with FSR 3.1), fsrfg, or nofg.",
+            Tone::Value,
+        ),
+        (
+            "DX12 Upscaler",
+            cfg.dx12_upscaler.clone(),
+            "Upscaler backend: ffx (FSR 3.1.6, fastest on RDNA 3.5), xess, fsr22, fsr21, auto.",
+            Tone::Value,
+        ),
+        (
+            "Frametime Input",
+            match cfg.ft_input {
+                0 => "0: Input".into(),
+                1 => "1: Present".into(),
+                _ => "2: Zero (XeFG)".into(),
+            },
+            "Frame pacing timing source. 2 (Zero) is tuned specifically for XeFG burst pacing.",
+            Tone::Value,
+        ),
+        (
+            "Allowed Frame Ahead",
+            cfg.allowed_frame_ahead.to_string(),
+            "Frames FG may queue ahead (1 to 3). 2 reduces clamped-deadline stutter.",
+            Tone::Value,
+        ),
+        (
+            "OptiScaler Menu",
+            if cfg.overlay_menu { "on".into() } else { "off".into() },
+            "Enable the Insert-key OptiScaler ImGui menu (required for FG hooks).",
+            if cfg.overlay_menu { Tone::Now } else { Tone::Fixed },
+        ),
+        (
+            "OptiScaler FPS Box",
+            if cfg.show_fps { "on".into() } else { "off".into() },
+            "Separate OptiScaler FPS overlay. Keep off since F9 shows OptiScaler FPS.",
+            if cfg.show_fps { Tone::Later } else { Tone::Dim },
+        ),
+    ];
+
+    for (i, (label, val, _, val_tone)) in items.iter().enumerate() {
+        let selected = i == at;
+        rows.push(row(
+            if selected { Band::Selected } else { Band::Plain },
+            vec![
+                span(LABEL_AT, *label, if selected { Tone::Heading } else { Tone::Text }),
+                span(VALUE_AT, val.clone(), *val_tone),
+                span(WHEN_AT, if selected { "Enter" } else { "ini" }, if selected { Tone::Value } else { Tone::Dim }),
+            ],
+        ));
+    }
+    for _ in OPTI_ROW_COUNT..VISIBLE {
+        rows.push(row(Band::Plain, Vec::new()));
+    }
+    rows.push(rule());
+    let about = items[at].2;
+    for line in wrap(about, (COLUMNS - 2) as usize).into_iter().take(ABOUT_ROWS) {
+        rows.push(row(Band::Plain, vec![span(1, line, Tone::Text)]));
+    }
+    if let Some(note) = &s.menu.note {
+        rows.push(row(Band::Plain, vec![span(1, note.clone(), Tone::Now)]));
+    } else {
+        rows.push(row(
+            Band::Plain,
+            vec![span(1, format!("Live F9 readout: {}", cfg.short_label()), Tone::Dim)],
+        ));
+    }
+    rows.push(rule());
+    rows.push(row(
+        Band::Plain,
+        vec![span(1, "Up/Down move   Left/Right page   A/Enter cycle   B/Esc close   F10 hide", Tone::Dim)],
+    ));
+    overlay::show(Panel { columns: COLUMNS, rows });
+}
+
 fn show(s: &State) {
     let page = s.menu.page;
     if page == CONTROLS_PAGE {
         show_controls(s);
+        return;
+    }
+    if page == OPTISCALER_PAGE {
+        show_optiscaler(s);
         return;
     }
     let is_zh = zh::enabled();

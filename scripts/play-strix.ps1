@@ -74,7 +74,25 @@ New-Item -ItemType Directory -Force -Path $env:LARP_DATA_DIR, $env:LARP_CACHE_DI
 
 $env:LARP_FSR_PATH = Join-Path $RuntimeRoot 'fsr'
 $env:LARP_XESS_PATH = Join-Path $RuntimeRoot 'xess'
-$env:LARP_SHADER_REPLACE = Join-Path $RuntimeRoot 'shader-replace'
+$D3D12Core = Join-Path $RuntimeRoot 'D3D12\D3D12Core.dll'
+if (-not (Test-Path -LiteralPath $D3D12Core -PathType Leaf)) {
+    throw @"
+Missing D3D12 Agility SDK: $D3D12Core
+Without D3D12\D3D12Core.dll beside vodka.exe, Windows fails with 0x887E0003 and the game crashes on startup.
+Fix: Run Option 6 (Download runtimes) in VODKA_STRIX.cmd, or run: .\scripts\get-runtimes.ps1 -Components D3D12,FSR,XeSS,SDL3
+"@
+}
+
+$ShaderDir = Join-Path $RuntimeRoot 'shader-replace'
+$HasDxil = (Test-Path -LiteralPath $ShaderDir -PathType Container) -and (Get-ChildItem -LiteralPath $ShaderDir -Filter '*.dxil' -File -ErrorAction SilentlyContinue | Select-Object -First 1)
+if (-not $HasDxil) {
+    throw @"
+Missing replacement shaders in: $ShaderDir
+Expected at least one .dxil file. Upstream skuza-oss/vodka is offline (HTTP 451), so fresh installs cannot auto-download shader-replace.
+Fix: Copy a working shader-replace folder into '$ShaderDir', or import it via Option 7 in VODKA_STRIX.cmd.
+"@
+}
+$env:LARP_SHADER_REPLACE = $ShaderDir
 
 # Ensure no stale upscaler locks remain in the environment (all F10 upscaler options stay unlocked)
 Remove-Item Env:LARP_UPSCALER -ErrorAction SilentlyContinue
@@ -91,6 +109,19 @@ if (-not (Test-Path -LiteralPath $ProfileSettings) -and (Test-Path -LiteralPath 
 }
 if (Test-Path -LiteralPath $ProfileSettings) {
     Copy-Item -LiteralPath $ProfileSettings -Destination $ActiveSettings -Force
+}
+
+# Seed OptiScaler preset on first run when OptiScaler proxy DLL is present (never overwrite user tweaks)
+$OptiProxy = Join-Path $RuntimeRoot 'dxgi.dll'
+$OptiIni = Join-Path $RuntimeRoot 'OptiScaler.ini'
+$OptiPreset = Join-Path $Root 'presets\OptiScaler.ini'
+if ((Test-Path -LiteralPath $OptiProxy) -and (Test-Path -LiteralPath $OptiPreset)) {
+    if (-not (Test-Path -LiteralPath $OptiIni)) {
+        Copy-Item -LiteralPath $OptiPreset -Destination $OptiIni -Force
+        Write-Host "[vodka-strix] Seeded OptiScaler.ini from presets\OptiScaler.ini"
+    } else {
+        Write-Host "[vodka-strix] OptiScaler detected in $RuntimeRoot (keeping existing OptiScaler.ini)"
+    }
 }
 
 if ($CardTimes) {

@@ -596,10 +596,10 @@ mod sampler {
         if bytes >= 1 << 30 { format!("{:.1} GB", gb(bytes)) } else { format!("{} MB", bytes >> 20) }
     }
 
-    /// A pool's colour, harmonized with the VODKA launcher theme palette.
+    /// A pool's colour, harmonized with the VODKA Strix launcher theme palette.
     fn colour(pool: Pool) -> [u8; 3] {
         match pool {
-            Pool::Streamed => [0xf9, 0x73, 0x16],   // Ember orange
+            Pool::Streamed => [0x38, 0xd9, 0xc0],   // Strix teal accent
             Pool::Textures => [0xfb, 0xbf, 0x24],   // Warm amber
             Pool::Copies => [0x4a, 0xde, 0x80],     // Ready green
             Pool::FedHeap => [0x38, 0xbd, 0xf8],    // Crisp sky
@@ -672,6 +672,8 @@ mod sampler {
             // The title's frames: the last second's rate, large, and its
             // frame time; after the rate, in brackets, what the swap chain
             // was given while frame generation runs.
+            let opti = crate::optiscaler::status();
+            let opti_mult = opti.multiplier();
             let each = crate::dlssfg::generated_each();
             let xess = crate::xefg::status().map(|(_, shown_each)| shown_each);
             let shown = match (self.presents.front(), self.presents.back()) {
@@ -696,6 +698,14 @@ mod sampler {
                 }
                 (n, sum) = (n + 1, sum + ms);
             }
+            let real_rate = (n > 0).then(|| n as f64 * 1000.0 / f64::from(sum.max(0.001)));
+            // Prefer OptiScaler's configured FG multiplier when active so F9 reflects
+            // the interpolated output rate without needing OptiScaler's separate FPS box.
+            let shown = if opti.present && opti.fg_enabled && opti_mult > 1 {
+                real_rate.map(|r| r * f64::from(opti_mult))
+            } else {
+                shown
+            };
             let longest = self.times.iter().copied().fold(0.0f32, f32::max);
             let mut head = Vec::new();
             if n > 0 {
@@ -781,6 +791,26 @@ mod sampler {
                 memory(&mut rows, g[0][0], g[0][1]);
                 if g[1][1] >= 1 << 29 {
                     rows.push(line("shared", format!("{:.1} / {:.1} GB", gb(g[1][1]), gb(g[1][0])), over(g[1])));
+                }
+            }
+            // OptiScaler status and interpolated FPS baked into F9 (Full panel).
+            if opti.present {
+                let label_tone = if opti.fg_enabled {
+                    Tone::Rgb(super::super::ok_rgb())
+                } else {
+                    Tone::Dim
+                };
+                rows.push(line("optiscaler", opti.short_label(), label_tone));
+                if opti.fg_enabled && opti_mult > 1 {
+                    if let Some(r) = real_rate {
+                        let eff = r * f64::from(opti_mult);
+                        rows.push(line("opti output", format!("{eff:.0} fps"), Tone::Value));
+                    }
+                    rows.push(line(
+                        "opti pacing",
+                        format!("FT:{} FA:{}", opti.ft_input, opti.allowed_frame_ahead),
+                        Tone::Dim,
+                    ));
                 }
             }
             // Reflex 2 Frame Warp metrics (only shown in the expanded panel when enabled).

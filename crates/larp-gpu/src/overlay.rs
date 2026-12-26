@@ -261,6 +261,23 @@ fn parse_hex_rgb(value: &str) -> Option<[u8; 3]> {
 }
 
 impl OverlayPalette {
+    /// VODKA Strix Launcher palette (`strix-launcher/ui/style.css`).
+    const STRIX: Self = Self {
+        bg: [0x0e, 0x0f, 0x11],
+        bg_elevated: [0x11, 0x13, 0x16],
+        surface: [0x16, 0x18, 0x1c],
+        surface_hover: [0x1d, 0x20, 0x26],
+        border: [0x23, 0x26, 0x2b],
+        border_strong: [0x31, 0x35, 0x3c],
+        fg: [0xf3, 0xf5, 0xf7],
+        fg_muted: [0x8e, 0x96, 0xa0],
+        fg_subtle: [0x5f, 0x66, 0x70],
+        accent: [0x38, 0xd9, 0xc0],
+        ok: [0x34, 0xd3, 0x99],
+        warn: [0xf5, 0x9e, 0x0b],
+        danger: [0xf8, 0x71, 0x71],
+    };
+
     const EMBER: Self = Self {
         bg: [0x0c, 0x0b, 0x0a],
         bg_elevated: [0x14, 0x12, 0x10],
@@ -359,6 +376,7 @@ impl OverlayPalette {
 
     fn from_preset(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
+            "strix" => Some(Self::STRIX),
             "ember" => Some(Self::EMBER),
             "obsidian" => Some(Self::OBSIDIAN),
             "paper" => Some(Self::PAPER),
@@ -370,7 +388,7 @@ impl OverlayPalette {
     }
 
     fn parse(spec: &str) -> Self {
-        let mut p = Self::EMBER;
+        let mut p = Self::STRIX;
         for part in spec.split(';').map(str::trim).filter(|s| !s.is_empty()) {
             if let Some((key, val)) = part.split_once('=') {
                 if key.eq_ignore_ascii_case("preset") {
@@ -419,7 +437,7 @@ fn palette() -> &'static OverlayPalette {
             .ok()
             .filter(|s| !s.trim().is_empty())
             .map(|s| OverlayPalette::parse(&s))
-            .unwrap_or(OverlayPalette::EMBER)
+            .unwrap_or(OverlayPalette::STRIX)
     })
 }
 
