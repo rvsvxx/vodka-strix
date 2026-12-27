@@ -710,14 +710,20 @@ mod sampler {
             let mut head = Vec::new();
             if n > 0 {
                 let rate = format!("{:.0}", n as f32 * 1000.0 / sum);
-                let mut after = rate.chars().count() as u16 * 2 + 1;
-                head.push(span(0, rate, Tone::Heading));
-                if let Some(shown) = shown {
-                    let shown = format!("({shown:.0})");
-                    let width = shown.chars().count() as u16;
-                    head.push(span(after, shown, Tone::Rgb(super::super::ok_rgb())));
-                    after += width + 1;
-                }
+                let after = if let Some(shown) = shown {
+                    let fg = format!("{shown:.0}");
+                    let mut pos = fg.chars().count() as u16 * 2 + 1;
+                    head.push(span(0, fg, Tone::Heading));
+                    let real = format!("({rate})");
+                    let width = real.chars().count() as u16;
+                    head.push(span(pos, real, Tone::Rgb(super::super::ok_rgb())));
+                    pos += width + 1;
+                    pos
+                } else {
+                    let pos = rate.chars().count() as u16 * 2 + 1;
+                    head.push(span(0, rate, Tone::Heading));
+                    pos
+                };
                 head.push(span(after, "fps", Tone::Dim));
                 head.push(right(format!("{:.1} ms", sum / n as f32), Tone::Value));
             } else {

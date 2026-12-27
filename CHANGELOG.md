@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.4.5-strix
+
+### Added
+- Ported CoinTosser/Hustler loop emergency-stop exit pass (`crates/larp-shader/src/emit/bitcode/loops.rs`, `crates/larp-shader/src/emit/bitcode/loops/stops.rs`, wired in `crates/larp-shader/src/emit/bitcode.rs` and `crates/larp-shader/src/emit/lower.rs`) so compute loops hitting iteration limits exit through the loop's own exit edge instead of returning early, preventing wave divergence and shadow-tile artifacts.
+- Ported CoinTosser/Hustler `FINITE_PRODUCTS` shader list (`crates/larp-shader/src/emit/by_hash/finite_products.rs`, wired in `crates/larp-shader/src/emit/by_hash.rs`, `crates/larp-shader/src/emit/mod.rs`, and `crates/larp-shader/src/emit/bitcode.rs`) so denoiser, final gather, and bloom shaders use NaN/Inf-safe math while keeping fast float math active everywhere else on RDNA 3.5.
+- Ported half-rough floor reflection grain fix (`crates/larp-shader/src/emit/by_hash/code.rs`, `crates/larp-shader/src/emit/by_hash/floor_grain_tests.rs`) replacing nine `frame & 7` noise reads in shader `f0c91b4d2578f5bf` with full frame-number reads so upscaler jitter stops locking reflection grain in place.
+
+### Changed
+- Swapped `F9` performance overlay FPS order (`crates/larp-gpu/src/overlay/perf.rs`) to display interpolated Frame Generation FPS first in large heading style and base FPS on the right in smaller font when Frame Generation is active.
+- Updated `vodka-strix-launcher` version from `0.1.0` to `1.4.5` (`v1.4.5-strix`) across `Cargo.toml`, `tauri.conf.json`, and `ui/index.html`.
+- Converted `All INI Keys` inputs in `vodka-strix-launcher` (`ui/app.js`, `ui/style.css`) into styled dropdown selectors preserving custom values.
+- Replaced the launcher icon and header logo (`strix-launcher/src-tauri/icons/icon.ico`, `strix-launcher/ui/logo.png`) with a Vodka-Strix themed teal-on-dark mark matching the `STRIX` palette.
+
+### Verified (ROG Flow Z13, Series X, 1920x1080, FSR Quality + 3X XeFG)
+- Gameplay benchmark (`frametimes-series-x-20261228-005155.csv`, 38,527 frames): 33.2 fps overall mean (30.15 ms), 29.0 fps median, 26.3 fps gameplay mean (26.9 fps median), 21.3 fps 1% low (47.02 ms), up from 19.8 fps mean / 19.5 fps median / 62.06 ms p99 earlier Series X baseline.
+- `larp-shader` unit tests passed (including 4 `stops::tests` and 2 `floor_grain_tests`).
+
 ## 1.4.0-strix
 
 ### Added

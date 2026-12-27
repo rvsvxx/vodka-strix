@@ -1622,5 +1622,99 @@ const POPS_NOTHING_TO_WAIT_FOR: &[u32] = &[
             0x041D_0506,
         ],
     },
+    // f0c91b4d2578f5bf, which marks what the reflections are traced for. It fades them out with roughness by a noise that moves with
+    // `frame & 7`. The upscaler's jitter repeats every eight frames or a multiple of it, so each of its places met one noise for good, and the
+    // fade stayed on the screen as grain. The nine reads (`s_and_b32 sN, s48, 7`) take the whole number: the noise repeats after 256 frames.
+    // From larp-more-better's pull request 552 by Bionov (GPL-3.0-or-later).
+    Code {
+        len: 16512,
+        fnv: 0xdba2_8495_e5b3_36c0,
+        from: 0x32ac,
+        to: 0x32b0,
+        every_host: true,
+        words: &[
+            0xBE97_0330, // 32ac s_mov_b32 s23, s48
+        ],
+    },
+    Code {
+        len: 16512,
+        fnv: 0xdba2_8495_e5b3_36c0,
+        from: 0x3368,
+        to: 0x336c,
+        every_host: true,
+        words: &[
+            0xBE97_0330, // 3368 s_mov_b32 s23, s48
+        ],
+    },
+    Code {
+        len: 16512,
+        fnv: 0xdba2_8495_e5b3_36c0,
+        from: 0x3428,
+        to: 0x342c,
+        every_host: true,
+        words: &[
+            0xBE97_0330, // 3428 s_mov_b32 s23, s48
+        ],
+    },
+    Code {
+        len: 16512,
+        fnv: 0xdba2_8495_e5b3_36c0,
+        from: 0x3690,
+        to: 0x3694,
+        every_host: true,
+        words: &[
+            0xBE97_0330, // 3690 s_mov_b32 s23, s48
+        ],
+    },
+    Code {
+        len: 16512,
+        fnv: 0xdba2_8495_e5b3_36c0,
+        from: 0x374c,
+        to: 0x3750,
+        every_host: true,
+        words: &[
+            0xBE97_0330, // 374c s_mov_b32 s23, s48
+        ],
+    },
+    Code {
+        len: 16512,
+        fnv: 0xdba2_8495_e5b3_36c0,
+        from: 0x37fc,
+        to: 0x3800,
+        every_host: true,
+        words: &[
+            0xBE97_0330, // 37fc s_mov_b32 s23, s48
+        ],
+    },
+    Code {
+        len: 16512,
+        fnv: 0xdba2_8495_e5b3_36c0,
+        from: 0x39c8,
+        to: 0x39cc,
+        every_host: true,
+        words: &[
+            0xBE94_0330, // 39c8 s_mov_b32 s20, s48
+        ],
+    },
+    Code {
+        len: 16512,
+        fnv: 0xdba2_8495_e5b3_36c0,
+        from: 0x3a84,
+        to: 0x3a88,
+        every_host: true,
+        words: &[
+            0xBE94_0330, // 3a84 s_mov_b32 s20, s48
+        ],
+    },
+    Code {
+        len: 16512,
+        fnv: 0xdba2_8495_e5b3_36c0,
+        from: 0x3b34,
+        to: 0x3b38,
+        every_host: true,
+        words: &[
+            0xBE84_0330, // 3b34 s_mov_b32 s4, s48
+        ],
+    },
 ]
 }

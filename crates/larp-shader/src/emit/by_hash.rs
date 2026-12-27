@@ -351,6 +351,10 @@ const EXCHANGED_ADDS: &[u64] = include!("by_hash/exchanged_adds.rs");
 /// start but not its end. What the program reads past its view: with the entries.
 const BOUNDED_SCALAR_READS: &[u64] = include!("by_hash/bounded_scalar_reads.rs");
 
+/// Programs whose products must stay finite (denoisers, final gather, bloom).
+/// Clears `FAST_FP` and `FAST_MUL_LEGACY` and strips `nnan`/`ninf` for these shaders only.
+const FINITE_PRODUCTS: &[u64] = include!("by_hash/finite_products.rs");
+
 /// The lowering details switched on for one program. The default switches nothing on.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Lowering {
@@ -374,6 +378,8 @@ pub(super) struct Lowering {
     pub bounded_scalar_reads: bool,
     /// Table view containing a scalar unsigned UAV: user-data index and table dword.
     pub uint_buffer: Option<(u8, u32)>,
+    /// [`FINITE_PRODUCTS`].
+    pub finite_products: bool,
 }
 
 /// The lowering details of the program in `c`.
@@ -400,6 +406,7 @@ fn lowering_of(h: u64) -> Lowering {
         uint_buffer: (classifier_uint()
             && matches!(h, 0x9991e29feaa26e3e | 0x67353810417f6c19 | 0x4e9b58cc637d9272))
             .then_some((4, 480)),
+        finite_products: FINITE_PRODUCTS.contains(&h),
     }
 }
 
@@ -428,6 +435,7 @@ thread_local! {
             exchanged_adds: false,
             bounded_scalar_reads: false,
             uint_buffer: None,
+            finite_products: false,
         }) };
 }
 
@@ -561,7 +569,7 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
     if l != Lowering::default() {
         let Lowering {
             alike, halves, batch, counted, chosen_samplers, own_barriers, ordered_views, exchanged_adds,
-            bounded_scalar_reads, uint_buffer,
+            bounded_scalar_reads, uint_buffer, finite_products,
         } = l;
         f.u64(4);
         for on in [alike, halves, batch, counted, chosen_samplers] {
@@ -585,6 +593,9 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
         // as it was.
         if bounded_scalar_reads {
             f.u64(9);
+        }
+        if finite_products {
+            f.u64(20);
         }
         any = true;
     }
@@ -670,6 +681,8 @@ impl Feed {
     }
 }
 
+#[cfg(test)]
+mod floor_grain_tests;
 #[cfg(test)]
 mod reflection_tests;
 

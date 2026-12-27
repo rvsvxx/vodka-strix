@@ -286,10 +286,15 @@ pub fn shader_opt() -> u32 {
         let asked = value.as_deref().is_some_and(|v| !v.trim().is_empty());
         (parse_shader_opt(value.as_deref()), asked)
     });
-    if !asked && amd_strict_fp() {
+    let mask = if !asked && amd_strict_fp() {
         passes & !FAST_MUL_LEGACY
     } else {
         passes
+    };
+    if by_hash::current_lowering().finite_products {
+        mask & !(FAST_FP | FAST_MUL_LEGACY)
+    } else {
+        mask
     }
 }
 

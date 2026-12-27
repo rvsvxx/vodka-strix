@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 
 pub mod opt;
+mod loops;
 mod pairs;
 
 /// Fast, deterministic non-cryptographic hasher (FxHash) for internal lookup
@@ -1483,7 +1484,11 @@ impl Module {
                             && matches!(self.types[inst.ty.0 as usize], TypeDef::Float)
                             && matches!(op, Bin::Add | Bin::Sub | Bin::Mul | Bin::SDiv)
                         {
-                            let fmf = if super::amd_strict_fp() { 0x19u64 } else { 0x1fu64 };
+                            let fmf = if super::amd_strict_fp() || super::by_hash::current_lowering().finite_products {
+            0x19u64
+        } else {
+            0x1fu64
+        };
                             w.record(2, &[rel(*a), rel(*b), *op as u64, fmf]);
                         } else {
                             w.record(2, &[rel(*a), rel(*b), *op as u64]);

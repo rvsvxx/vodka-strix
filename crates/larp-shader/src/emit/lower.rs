@@ -16190,6 +16190,9 @@ impl<'a> Lower<'a> {
         for (phi, incoming) in std::mem::take(&mut self.counters).into_values() {
             self.s.m.set_phi(phi, incoming);
         }
+        if let Some(stop) = self.abort.filter(|_| self.s.threads.is_some() && self.s.mesh.is_none()) {
+            self.s.m.stops_leave_loops(stop);
+        }
         Ok(())
     }
 

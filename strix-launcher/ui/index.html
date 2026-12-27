@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>vodka-strix</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Primary Navigation -->
+    <header class="topbar" data-tauri-drag-region>
+      <div class="top-left" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region>
+          <img src="logo.png" alt="vodka-strix" class="brand-logo" />
+          <span class="brand-word">VODKA-STRIX</span>
+        </div>
+
+        <nav class="main-nav" aria-label="Primary">
+          <button class="main-tab active" data-tab="settings">SETTINGS</button>
+          <button class="main-tab" data-tab="saves">SAVES</button>
+          <button class="main-tab" data-tab="benchmarks">BENCHMARKS</button>
+          <button class="main-tab" data-tab="system">SYSTEM</button>
+        </nav>
+      </div>
+
+      <div class="top-right">
+        <button class="status-pill" id="toggleConsoleBtn" title="Toggle live output">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Idle</span>
+        </button>
+        <div class="win-controls">
+          <button class="win-btn" id="winMin" title="Minimize">&#8211;</button>
+          <button class="win-btn" id="winMax" title="Maximize">&#9633;</button>
+          <button class="win-btn win-close" id="winClose" title="Close">&#10005;</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Viewport -->
+    <main class="workspace">
+      <div class="toast hidden" id="toast"></div>
+
+      <!-- ==================== SETTINGS ==================== -->
+      <section class="tab-view active" id="view-settings">
+        <div class="subbar">
+          <nav class="sub-nav" aria-label="Settings sections">
+            <button class="sub-tab active" data-sub="graphics">Graphics</button>
+            <button class="sub-tab" data-sub="display">Display</button>
+            <button class="sub-tab" data-sub="profiles">All INI Keys</button>
+            <button class="sub-tab" data-sub="launcher">Launcher</button>
+          </nav>
+
+          <div class="sub-controls">
+            <div class="search-box">
+              <span class="search-ico">&#8981;</span>
+              <input type="text" id="settingSearch" placeholder="Find a setting" />
+            </div>
+            <div class="profile-switch">
+              <button class="prof-btn active" data-console="series-s">Series S</button>
+              <button class="prof-btn" data-console="series-x">Series X</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-layout">
+          <!-- Left: Controls List -->
+          <div class="settings-main" id="settingsMain">
+            <div class="settings-banner" id="settingsBanner">
+              <h1 id="gpuHeadline">Tuned for AMD RDNA 3.5</h1>
+              <div class="banner-row">
+                <span class="banner-label">Console target</span>
+                <div class="segmented" id="consoleSegmented">
+                  <button class="seg-btn active" data-console="series-s">Series S</button>
+                  <button class="seg-btn" data-console="series-x">Series X</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dynamic setting groups rendered by app.js -->
+            <div id="settingsGroups"></div>
+
+            <!-- Launcher sub-tab -->
+            <div class="hidden" id="launcherPane">
+              <div class="group-title">Game &amp; Paths</div>
+              <div class="setting-row" data-help-title="Game Folder" data-help-body="Folder containing MicrosoftGame.Config and the game executable. Saved to game-path.txt.">
+                <div class="s-label">
+                  <span>Game folder</span>
+                </div>
+                <div class="s-ctrl wide">
+                  <input type="text" class="text-input" id="settingGamePath" placeholder="Select folder with MicrosoftGame.Config" />
+                  <button class="btn-soft" id="btnBrowseGame">Browse</button>
+                  <button class="btn-accent" id="btnSaveGamePath">Save</button>
+                </div>
+              </div>
+
+              <div class="group-title">Quick Folders</div>
+              <div class="folder-grid">
+                <button class="folder-btn" data-folder="root">Launcher Root</button>
+                <button class="folder-btn" data-folder="runtime">Runtime Folder</button>
+                <button class="folder-btn" data-folder="data">Data (7952987A)</button>
+                <button class="folder-btn" data-folder="saves">Saves Folder</button>
+                <button class="folder-btn" data-folder="backups">Save Backups</button>
+                <button class="folder-btn" data-folder="logs">Benchmark Logs</button>
+              </div>
+            </div>
+
+            <!-- All INI Keys sub-tab -->
+            <div class="hidden" id="profilesPane">
+              <div class="raw-head">
+                <div class="group-title" style="margin:0;">Active Profile INI (<span id="rawProfileName">settings-series-s.ini</span>)</div>
+                <button class="btn-soft" id="btnOpenActiveIni">Open File</button>
+              </div>
+              <div class="raw-grid" id="rawIniGrid"></div>
+            </div>
+          </div>
+
+          <!-- Right: Sticky Inspector Rail -->
+          <aside class="inspector">
+            <div class="ins-card sys-card">
+              <div class="sys-row">
+                <span class="sys-k">SYSTEM</span>
+                <span class="sys-v" id="insRam">— GB RAM</span>
+              </div>
+              <div class="sys-bar">
+                <div class="sys-bar-fill" id="insRuntimeBar" style="width: 100%"></div>
+              </div>
+              <div class="sys-meta">
+                <span id="insRuntimes">Runtimes 0/6</span>
+                <span id="insLargePages">Large Pages: —</span>
+              </div>
+            </div>
+
+            <div class="ins-card help-card">
+              <h3 id="helpTitle">Select a setting</h3>
+              <p id="helpBody">Hover or click any option to see what it changes in your active vodka-strix profile. All changes save immediately.</p>
+            </div>
+
+            <button class="changed-btn" id="btnShowChanged">
+              Show changed (<span id="changedCount">0</span>)
+            </button>
+            <button class="reset-link" id="btnResetSection">Reset section</button>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== SAVES ==================== -->
+      <section class="tab-view" id="view-saves">
+        <div class="page-head">
+          <div>
+            <h2>Saves &amp; Backups</h2>
+            <p class="muted" id="savesPathHint">Title ID 7952987A</p>
+          </div>
+          <div class="head-actions">
+            <input type="text" class="text-input sm" id="backupLabelInput" placeholder="Backup label (optional)" />
+            <button class="btn-accent" id="btnCreateBackup">Backup Saves</button>
+            <button class="btn-soft" id="btnMigrateRunner">Migrate Runner</button>
+            <button class="btn-soft" id="btnOpenSavesDir">Open Folder</button>
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div class="card">
+            <div class="card-head">
+              <h3>Active Saves &amp; Profiles</h3>
+              <span class="badge" id="savesTotalBadge">0 KB</span>
+            </div>
+            <div class="list-stack" id="savesList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>ZIP Backups</h3>
+              <button class="text-link" id="btnOpenBackupsDir">Open Backups</button>
+            </div>
+            <div class="list-stack" id="backupsList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== BENCHMARKS ==================== -->
+      <section class="tab-view" id="view-benchmarks">
+        <div class="page-head">
+          <div>
+            <h2>Benchmarks</h2>
+            <p class="muted">Parsed frametimes CSV logs (30s warmup skipped)</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn-accent" id="btnBenchS">Run Series S</button>
+            <button class="btn-soft" id="btnBenchX">Run Series X</button>
+            <button class="btn-soft" id="btnOpenLogs">Open Logs</button>
+            <button class="btn-soft" id="btnRefreshBench">Refresh</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Recent FPS Comparison</h3>
+            <div class="legend">
+              <span><i class="dot s"></i>Series S</span>
+              <span><i class="dot x"></i>Series X</span>
+            </div>
+          </div>
+          <div class="chart-bars" id="benchChart"></div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Log File</th>
+                  <th>Console</th>
+                  <th>Mean FPS</th>
+                  <th>Median</th>
+                  <th>1% Low</th>
+                  <th>0.1% Low</th>
+                  <th>Gameplay</th>
+                  <th>Max ms</th>
+                </tr>
+              </thead>
+              <tbody id="benchTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SYSTEM ==================== -->
+      <section class="tab-view" id="view-system">
+        <div class="page-head">
+          <div>
+            <h2>System &amp; Maintenance</h2>
+            <p class="muted">Runtimes, shaders, memory privilege, and GitHub updates</p>
+          </div>
+        </div>
+
+        <div class="sys-grid">
+          <div class="card">
+            <h3>Pre-compile Shaders</h3>
+            <p class="muted">Build offline shader and pipeline caches before launching.</p>
+            <div class="card-foot">
+              <button class="btn-accent" id="toolShaders">Build Cache</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Runtimes</h3>
+            <p class="muted">Check and download D3D12, FSR, XeSS, SDL3, and shader packs.</p>
+            <div class="runtime-pills" id="toolRuntimePills"></div>
+            <div class="card-foot">
+              <button class="btn-accent" id="toolVerifyRuntimes">Download / Verify</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>2 MB Large Pages</h3>
+            <p class="muted" id="toolLargePagesDesc">Zen 5 TLB boost via SeLockMemoryPrivilege.</p>
+            <div class="card-foot">
+              <button class="btn-soft" id="toolOpenSecpol">Open secpol.msc</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>GitHub Release Check</h3>
+            <p class="muted" id="toolReleaseDesc">Check rvsvxx/vodka-strix for newer builds.</p>
+            <div class="card-foot">
+              <button class="btn-soft" id="toolCheckRelease">Check Latest</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>GPU Per-Pass Profiler</h3>
+            <span class="muted">Runs with LARP_CARD_TIMES=1 and saves profile logs</span>
+          </div>
+          <div class="head-actions">
+            <button class="btn-soft" id="toolProfileS">Profile Series S</button>
+            <button class="btn-soft" id="toolProfileX">Profile Series X</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Collapsible Live Output Drawer -->
+    <div class="console-drawer collapsed" id="consoleDrawer">
+      <div class="console-head" id="consoleHead">
+        <div class="console-title">
+          <span id="consoleChevron">&#9650;</span>
+          <span>Live Output</span>
+          <span class="badge" id="logCount">0 lines</span>
+        </div>
+        <div class="head-actions">
+          <button class="text-link" id="btnClearLog">Clear</button>
+          <button class="text-link danger hidden" id="drawerStopBtn">Stop Task</button>
+        </div>
+      </div>
+      <div class="console-body" id="consoleBody"></div>
+    </div>
+
+    <!-- Persistent Bottom Play Dock (Reference Layout) -->
+    <footer class="play-dock">
+      <button class="dock-ver" id="dockCheckUpdate" title="Check rvsvxx/vodka-strix releases">
+        <strong>v1.4.5-strix</strong>
+        <span>Check for updates</span>
+      </button>
+
+      <div class="dock-status">
+        <div class="dock-state" id="dockState">Ready to play</div>
+        <div class="dock-summary" id="dockSummary">Series S, 1920x1080, FSR Performance</div>
+      </div>
+
+      <div class="dock-actions">
+        <button class="btn-stop hidden" id="dockStopBtn">STOP</button>
+        <div class="play-split">
+          <button class="play-btn" id="dockPlayBtn">&#9654; PLAY</button>
+          <button class="play-drop" id="dockDropBtn" title="Quick launch options">&#9650;</button>
+          <div class="play-menu hidden" id="playMenu">
+            <button data-act="play-s">Play Xbox Series S</button>
+            <button data-act="play-x">Play Xbox Series X</button>
+            <div class="menu-sep"></div>
+            <button data-act="bench-s">Benchmark Series S</button>
+            <button data-act="bench-x">Benchmark Series X</button>
+            <button data-act="shaders">Pre-compile Shaders</button>
+            <div class="menu-sep"></div>
+            <button data-act="prof-s">GPU Profile Series S</button>
+            <button data-act="prof-x">GPU Profile Series X</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

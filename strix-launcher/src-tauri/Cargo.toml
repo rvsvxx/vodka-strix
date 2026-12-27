@@ -1,0 +1,22 @@
+[package]
+name = "vodka-strix-launcher"
+version = "1.4.5"
+edition = "2024"
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["custom-protocol"] }
+tauri-plugin-dialog = "2"
+walkdir = "2"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
